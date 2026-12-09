@@ -764,6 +764,28 @@ h3 { font-size: 20px }
 .cover-video { position: absolute; z-index: 3; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; font: 600 11.5px var(--mono); color: #fff; background: rgba(255, 0, 0, .85); box-shadow: 0 6px 18px rgba(255, 0, 0, .3) }
 .cover-video svg { width: 12px; height: 12px }
 
+/* Carrossel: foto real no fundo, texto na frente */
+.slide > img.slide-bg { z-index: 0 }
+.slide.has-photo .slide-ph { z-index: 1; background: linear-gradient(180deg, rgba(5, 7, 11, .15) 0%, rgba(5, 7, 11, .35) 40%, rgba(5, 7, 11, .92) 100%), linear-gradient(90deg, rgba(5, 7, 11, .55), transparent 70%) }
+.slide.has-photo .slide-ph::before, .slide.has-photo .ph-icon { display: none }
+.slide.has-photo .slide-ph h3, .slide.has-photo .slide-ph p { text-shadow: 0 2px 18px rgba(0, 0, 0, .7) }
+.slide.has-photo .slide-ph p { color: #e2e9f2 }
+.head-actions { display: flex; gap: 10px; flex-wrap: wrap }
+
+/* Projetos da página inicial trocando de grupo */
+.rotator .project.rot-in { animation: rotIn .7s var(--ease) both }
+@keyframes rotIn { from { opacity: 0; transform: translateY(18px) scale(.98) } }
+.rot-ui { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 30px }
+.rot-dots { display: flex; gap: 8px }
+.rot-dots .car-dot { background: rgba(255, 255, 255, .14) }
+.rot-dots .car-dot::after { background: var(--grad) }
+.rot-paused .rot-dots .car-dot.active::after { animation-play-state: paused }
+.rot-hint { font-size: 11px; color: var(--muted2) }
+.projects.two { grid-template-columns: repeat(2, 1fr) }
+@media (max-width: 1024px) { .projects.two { grid-template-columns: repeat(2, 1fr) } }
+@media (max-width: 640px) { .rot-hint { display: none } .projects.two { grid-template-columns: 1fr } }
+
+.cover .status { background-color: rgba(5, 7, 11, .78) }
 /* =========================================================
    RESPONSIVO
    ========================================================= */

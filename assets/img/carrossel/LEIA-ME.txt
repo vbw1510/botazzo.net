@@ -1,0 +1,13 @@
+FOTOS DO CARROSSEL DO TOPO (pagina inicial)
+
+Coloque aqui as fotos com estes nomes:
+
+  celular   -> slide "Tela quebrada? Bateria viciada?"
+  notebook  -> slide "Notebook lento ou esquentando?"
+  pc        -> slide "Montagem e manutencao de PC"
+  tv        -> slide "TV sem imagem ou que nao liga?"
+
+Exemplo: celular.jpg, notebook.png, pc.jpeg, tv.webp
+A foto fica no fundo e o texto aparece na frente.
+Se o slide nao tiver foto, aparece o fundo desenhado.
+Dica: fotos deitadas (horizontais) ficam melhores.

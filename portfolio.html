@@ -158,12 +158,28 @@
     <section class="section" id="andamento">
       <div class="container">
         <div class="section-head reveal">
-          <span class="eyebrow"><span class="dot"></span>Em andamento</span>
-          <h2>Sistemas <span class="grad">em construção.</span></h2>
-          <p>Sistemas de gestão e e-commerce que estou desenvolvendo agora.</p>
+          <span class="eyebrow"><span class="dot"></span>Outros projetos</span>
+          <h2>Apps e sistemas <span class="grad">sob medida.</span></h2>
+          <p>Um app feito para um evento real e os sistemas de gestão e e-commerce que estou desenvolvendo agora.</p>
         </div>
-        <div class="projects">
-          <article class="project glow reveal" data-tilt data-project="botazzo-os" data-cat="sistemas">
+        <div class="projects two">
+          <article class="project glow reveal" data-tilt data-project="casamento" data-cat="apps">
+            <div class="cover" style="--c1:#4a2a12;--c2:#e8c46a" data-open role="button" tabindex="0" aria-label="Abrir prévia de Álbum Ao Vivo">
+              <div class="cover-gallery" data-gallery="casamento" data-max="12"></div>
+              <em class="status done">Concluído · usado em evento</em>
+              <div class="cover-title">ÁLBUM AO VIVO<small>app web · telão em tempo real</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>JavaScript · Supabase · PWA · QR Code</small>
+              <h3>Álbum ao vivo — app para casamentos e eventos</h3>
+              <p>App para casamentos e eventos: os convidados enviam fotos e vídeos pelo QR Code e elas aparecem ao vivo num telão. Tem demonstração para testar.</p>
+              <div class="tags"><span class="tag">App web</span><span class="tag">PWA</span><span class="tag">Tempo real</span><span class="tag">Supabase</span><span class="tag">QR Code</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-primary btn-sm" href="demos/album-casamento/" target="_blank" rel="noopener"><svg><use href="#i-play"/></svg>Testar o app</a><a class="btn btn-ghost btn-sm" href="demos/album-casamento/?telao" target="_blank" rel="noopener"><svg><use href="#i-tv"/></svg>Ver o telão</a><a class="btn btn-ghost btn-sm" href="demos/album-casamento/?admin=demo" target="_blank" rel="noopener"><svg><use href="#i-app"/></svg>Painel dos noivos</a></div>
+            </div>
+            <template class="project-more"><p>Os convidados abrem o app pelo QR Code, colocam o nome e enviam fotos e vídeos direto do celular. As imagens aparecem ao vivo num telão durante a festa, com ranking dos convidados, missões e recados, e os noivos controlam tudo por um painel: aprovar, tirar do telão, favoritar e baixar tudo no final.</p><p>Funciona como app instalável no celular (PWA), converte fotos de iPhone automaticamente e guarda tudo no Supabase. Foi usado de verdade em um casamento em novembro de 2026.</p><p><b>Teste a demonstração:</b> abra o app do convidado e o telão em duas abas do mesmo navegador e mande uma foto para ver ela chegando no telão. Nada é enviado de verdade. Painel dos noivos: código <b>demo</b>.</p></template>
+          </article>
+          <article class="project glow reveal d1" data-tilt data-project="botazzo-os" data-cat="sistemas">
             <div class="cover" style="--c1:#0b3b8a;--c2:#19a7ff" data-open role="button" tabindex="0" aria-label="Abrir prévia de Botazzo Os">
               <div class="cover-gallery" data-gallery="botazzo-os" data-max="12"></div>
               <em class="status live">Em andamento</em>
@@ -179,7 +195,7 @@
             </div>
             <template class="project-more"><p>Monorepo full-stack: frontend React + Vite com Tailwind e shadcn/ui, backend Express + Prisma + PostgreSQL.</p><p>Pensado para a rotina de uma assistência técnica de verdade: da entrada do aparelho à entrega.</p></template>
           </article>
-          <article class="project glow reveal d1" data-tilt data-project="atecedorstore" data-cat="ecommerce">
+          <article class="project glow reveal" data-tilt data-project="atecedorstore" data-cat="ecommerce">
             <div class="cover" style="--c1:#5c0b3a;--c2:#ff8fb1" data-open role="button" tabindex="0" aria-label="Abrir prévia de Atecedor Store">
               <div class="cover-gallery" data-gallery="atecedorstore" data-max="12"></div>
               <em class="status live">Em andamento</em>
@@ -195,7 +211,7 @@
             </div>
             <template class="project-more"><p>E-commerce com catálogo de produtos, carrinho, pagamento pelo MercadoPago e finalização do pedido pelo WhatsApp.</p></template>
           </article>
-          <article class="project glow reveal d2" data-tilt data-project="bancada" data-cat="sistemas">
+          <article class="project glow reveal d1" data-tilt data-project="bancada" data-cat="sistemas">
             <div class="cover" style="--c1:#062e5c;--c2:#5fd4ff" data-open role="button" tabindex="0" aria-label="Abrir prévia de Bancada">
               <div class="cover-gallery" data-gallery="bancada" data-max="12"></div>
               <em class="status live">Em andamento</em>

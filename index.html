@@ -132,13 +132,14 @@
           </ul>
         </div>
 
-        <!-- Carrossel de banners.
-             Coloque suas imagens em assets/img/banners/ com os nomes abaixo (formato 4:3, ex.: 1200x900).
-             Se a imagem não existir, aparece o banner desenhado no lugar.
-             Para ter mais slides, copie um bloco <div class="slide"> e troque o nome da imagem. -->
+        <!-- Carrossel do topo
+             Coloque as fotos em assets/img/carrossel/ com estes nomes:
+             celular, notebook, pc e tv (.jpg, .jpeg, .png ou .webp).
+             A foto fica no fundo e o texto continua na frente.
+             Slide sem foto mostra o fundo desenhado. -->
         <div class="carousel reveal d2" id="carousel" aria-roledescription="carrossel" aria-label="Destaques da assistência">
           <div class="car-track">
-            <div class="slide" data-img="assets/img/banners/banner-1.jpg" role="group" aria-roledescription="slide">
+            <div class="slide" data-foto="celular" role="group" aria-roledescription="slide">
               <div class="slide-ph" style="--a:#19a7ff;--b:#003b8f">
                 <span class="ph-kicker mono">01 · celulares</span>
                 <h3>Tela quebrada?<br>Bateria viciada?</h3>
@@ -146,7 +147,7 @@
                 <svg class="ph-icon"><use href="#i-phone"/></svg>
               </div>
             </div>
-            <div class="slide" data-img="assets/img/banners/banner-2.jpg" role="group" aria-roledescription="slide">
+            <div class="slide" data-foto="notebook" role="group" aria-roledescription="slide">
               <div class="slide-ph" style="--a:#5fd4ff;--b:#0a3f63">
                 <span class="ph-kicker mono">02 · notebooks</span>
                 <h3>Notebook lento<br>ou esquentando?</h3>
@@ -154,7 +155,7 @@
                 <svg class="ph-icon"><use href="#i-laptop"/></svg>
               </div>
             </div>
-            <div class="slide" data-img="assets/img/banners/banner-3.jpg" role="group" aria-roledescription="slide">
+            <div class="slide" data-foto="pc" role="group" aria-roledescription="slide">
               <div class="slide-ph" style="--a:#7aa2ff;--b:#1a1f6b">
                 <span class="ph-kicker mono">03 · pc gamer</span>
                 <h3>Montagem e<br>manutenção de PC</h3>
@@ -162,7 +163,7 @@
                 <svg class="ph-icon"><use href="#i-pc"/></svg>
               </div>
             </div>
-            <div class="slide" data-img="assets/img/banners/banner-4.jpg" role="group" aria-roledescription="slide">
+            <div class="slide" data-foto="tv" role="group" aria-roledescription="slide">
               <div class="slide-ph" style="--a:#19a7ff;--b:#2a0b5c">
                 <span class="ph-kicker mono">04 · televisões</span>
                 <h3>TV sem imagem<br>ou que não liga?</h3>
@@ -192,35 +193,140 @@
         <div class="stat reveal d3"><strong class="grad" data-count="2" data-suffix=" em 1">2 em 1</strong><span>técnico + desenvolvedor</span></div>
       </div>
     </div>
-    <!-- ================= OFICINA 3D ================= -->
-    <section class="section oficina" id="oficina">
-      <div class="container oficina-grid">
-        <div class="oficina-copy">
-          <div class="section-head reveal" style="margin-bottom:0">
-            <span class="eyebrow"><span class="dot"></span>Na prática</span>
-            <h2>Do defeito ao <span class="grad">funcionando.</span></h2>
-            <p>Cada conserto passa por estas etapas antes de voltar para a sua mão. Veja um celular e um notebook sendo consertados:</p>
+    <!-- ================= PROJETOS EM DESTAQUE ================= -->
+    <section class="section" id="projetos">
+      <div class="container">
+        <div class="split-head">
+          <div class="section-head reveal">
+            <span class="eyebrow"><span class="dot"></span>Também sou desenvolvedor</span>
+            <h2>Projetos que <span class="grad">rodam de verdade.</span></h2>
+            <p>Além dos consertos, eu crio jogos, apps, sites e sistemas. Clique em um projeto para ver as fotos e testar.</p>
           </div>
-          <div class="repair-device reveal d1" aria-live="polite">
-            <span class="on" data-dev="celular"><svg><use href="#i-phone"/></svg>Celular</span>
-            <span data-dev="notebook"><svg><use href="#i-laptop"/></svg>Notebook</span>
+          <div class="head-actions reveal d1">
+            <a class="btn btn-primary" href="portfolio.html" data-magnetic>Ver portfólio completo <svg><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-ghost" href="desenvolvimento.html">Sites &amp; Apps</a>
           </div>
-          <ol class="repair-steps reveal d1">
-            <li data-step="0"><span class="mono">01</span><div><strong>Diagnóstico</strong><small>Encontro a causa do defeito</small></div></li>
-            <li data-step="1"><span class="mono">02</span><div><strong>Abertura</strong><small>Com a ferramenta certa, sem forçar</small></div></li>
-            <li data-step="2"><span class="mono">03</span><div><strong>Troca</strong><small>Peça nova no lugar</small></div></li>
-            <li data-step="3"><span class="mono">04</span><div><strong>Teste final</strong><small>Tudo funcionando antes da entrega</small></div></li>
-          </ol>
-          <a class="btn btn-wa reveal d2" data-wa="Olá, Vitor! Meu aparelho está com defeito e quero um orçamento." data-magnetic href="#"><svg><use href="#i-wa"/></svg>Quero consertar o meu</a>
         </div>
-        <div class="repair3d reveal d1" data-3d="repair" role="img" aria-label="Animação 3D: técnico consertando um celular e um notebook">
-          <div class="r3d-fallback"><svg><use href="#i-phone"/></svg></div>
-          <span class="r3d-tip mono">mova o mouse ↔</span>
+        <div class="projects rotator" data-rotate="8000" aria-live="polite">
+          <article class="project glow reveal" data-tilt data-project="mt2-viber" data-cat="jogos">
+            <div class="cover" style="--c1:#5c2a0b;--c2:#ffb84d" data-open role="button" tabindex="0" aria-label="Abrir prévia de Mt2 Viber">
+              <div class="cover-gallery" data-gallery="mt2-viber" data-max="12"></div>
+              <em class="status done">Concluído · em atualização</em>
+              <div class="cover-title">MT2 VIBER<small>MMORPG · PC · online</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>FreeBSD · MariaDB · C++ · Lua</small>
+              <h3>MT2 Viber — servidor de Metin2</h3>
+              <p>Meu maior projeto: servidor privado brasileiro de Metin2, o clássico RPG online para computador. Está no ar, com jogadores e atualizações constantes.</p>
+              <div class="tags"><span class="tag">MMORPG</span><span class="tag">PC</span><span class="tag">Online</span><span class="tag">FreeBSD</span><span class="tag">C++</span><span class="tag">Lua</span><span class="tag">MariaDB</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-primary btn-sm" href="https://www.mt2viber.com.br/" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg>Visitar site oficial</a></div>
+            </div>
+            <template class="project-more"><p>O MT2 Viber é um servidor privado BR-PT de Metin2, um MMORPG de ação para PC: o jogador cria o personagem, evolui, enfrenta monstros e joga online com outras pessoas.</p><p>Por trás do jogo: servidor em FreeBSD, banco de dados MariaDB, ajustes no código-fonte em C++, missões em Lua e o site oficial, onde os jogadores se cadastram.</p></template>
+          </article>
+          <article class="project glow reveal" data-tilt data-project="terralia-farm" data-cat="jogos">
+            <div class="cover" style="--c1:#0b5c2e;--c2:#7dff9b" data-open role="button" tabindex="0" aria-label="Abrir prévia de Terrália Farm">
+              <div class="cover-gallery" data-gallery="terralia-farm" data-max="12"></div>
+              <em class="status done">Concluído · em atualização</em>
+              <div class="cover-title">TERRÁLIA FARM<small>jogo 3D · celular e PC</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>JavaScript · 3D · Web App</small>
+              <h3>Terrália Farm — jogo de fazenda 3D</h3>
+              <p>Jogo de fazenda em 3D: plante, colha, venda e faça a sua fazenda crescer. Roda no celular (na horizontal) e no computador, direto no navegador.</p>
+              <div class="tags"><span class="tag">Jogo 3D</span><span class="tag">Mobile</span><span class="tag">PC</span><span class="tag">Contas online</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-primary btn-sm" href="https://vbw1510.github.io/terralia/" target="_blank" rel="noopener"><svg><use href="#i-play"/></svg>Jogar agora</a></div>
+            </div>
+            <template class="project-more"><p>O Terrália Farm é um jogo de fazenda em 3D com progressão longa: plantar, colher, vender e expandir a fazenda.</p><p>Tem contas de jogador com progresso salvo, Passe do Fazendeiro com recompensas diárias e jogadores online testando e ajudando a evoluir o jogo, que recebe atualizações constantes.</p></template>
+          </article>
+          <article class="project glow reveal" data-tilt data-project="viber-rpg" data-cat="jogos">
+            <div class="cover" style="--c1:#2a0b5c;--c2:#a66bff" data-open role="button" tabindex="0" aria-label="Abrir prévia de Viber Rpg">
+              <div class="cover-gallery" data-gallery="viber-rpg" data-max="12"></div>
+              <em class="status live">Em desenvolvimento</em>
+              <div class="cover-title">VIBER RPG<small>Unity · em desenvolvimento</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>Unity · C# · 3D</small>
+              <h3>Viber RPG — RPG na Unity</h3>
+              <p>RPG que estou desenvolvendo na Unity, com cenários e personagens em 3D. Acompanhe a evolução pelas imagens.</p>
+              <div class="tags"><span class="tag">Unity</span><span class="tag">C#</span><span class="tag">3D</span><span class="tag">RPG</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-ghost btn-sm" href="https://www.instagram.com/vitor.botazzo/" target="_blank" rel="noopener"><svg><use href="#i-instagram"/></svg>Acompanhar no Instagram</a></div>
+            </div>
+            <template class="project-more"><p>O Viber RPG é o meu jogo em desenvolvimento na Unity, com cenários, personagens e mecânicas de RPG.</p><p>As imagens mostram as etapas do desenvolvimento e são atualizadas conforme o jogo evolui.</p></template>
+          </article>
+          <article class="project glow reveal" data-tilt data-project="casamento" data-cat="apps">
+            <div class="cover" style="--c1:#4a2a12;--c2:#e8c46a" data-open role="button" tabindex="0" aria-label="Abrir prévia de Álbum Ao Vivo">
+              <div class="cover-gallery" data-gallery="casamento" data-max="12"></div>
+              <em class="status done">Concluído · usado em evento</em>
+              <div class="cover-title">ÁLBUM AO VIVO<small>app web · telão em tempo real</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>JavaScript · Supabase · PWA · QR Code</small>
+              <h3>Álbum ao vivo — app para casamentos e eventos</h3>
+              <p>App para casamentos e eventos: os convidados enviam fotos e vídeos pelo QR Code e elas aparecem ao vivo num telão. Tem demonstração para testar.</p>
+              <div class="tags"><span class="tag">App web</span><span class="tag">PWA</span><span class="tag">Tempo real</span><span class="tag">Supabase</span><span class="tag">QR Code</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-primary btn-sm" href="demos/album-casamento/" target="_blank" rel="noopener"><svg><use href="#i-play"/></svg>Testar o app</a><a class="btn btn-ghost btn-sm" href="demos/album-casamento/?telao" target="_blank" rel="noopener"><svg><use href="#i-tv"/></svg>Ver o telão</a><a class="btn btn-ghost btn-sm" href="demos/album-casamento/?admin=demo" target="_blank" rel="noopener"><svg><use href="#i-app"/></svg>Painel dos noivos</a></div>
+            </div>
+            <template class="project-more"><p>Os convidados abrem o app pelo QR Code, colocam o nome e enviam fotos e vídeos direto do celular. As imagens aparecem ao vivo num telão durante a festa, com ranking dos convidados, missões e recados, e os noivos controlam tudo por um painel: aprovar, tirar do telão, favoritar e baixar tudo no final.</p><p>Funciona como app instalável no celular (PWA), converte fotos de iPhone automaticamente e guarda tudo no Supabase. Foi usado de verdade em um casamento em novembro de 2026.</p><p><b>Teste a demonstração:</b> abra o app do convidado e o telão em duas abas do mesmo navegador e mande uma foto para ver ela chegando no telão. Nada é enviado de verdade. Painel dos noivos: código <b>demo</b>.</p></template>
+          </article>
+          <article class="project glow reveal" data-tilt data-project="botazzo-os" data-cat="sistemas">
+            <div class="cover" style="--c1:#0b3b8a;--c2:#19a7ff" data-open role="button" tabindex="0" aria-label="Abrir prévia de Botazzo Os">
+              <div class="cover-gallery" data-gallery="botazzo-os" data-max="12"></div>
+              <em class="status live">Em andamento</em>
+              <div class="cover-title">BOTAZZO OS<small>ERP · ordens de serviço</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>React · TypeScript · Node.js · Prisma · PostgreSQL</small>
+              <h3>Botazzo OS — ERP para assistência técnica</h3>
+              <p>Sistema completo para assistência técnica: ordens de serviço, clientes, estoque e financeiro.</p>
+              <div class="tags"><span class="tag">Full-stack</span><span class="tag">ERP</span><span class="tag">Monorepo</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-ghost btn-sm" href="https://github.com/vbw1510" target="_blank" rel="noopener"><svg><use href="#i-github"/></svg>Ver no GitHub</a></div>
+            </div>
+            <template class="project-more"><p>Monorepo full-stack: frontend React + Vite com Tailwind e shadcn/ui, backend Express + Prisma + PostgreSQL.</p><p>Pensado para a rotina de uma assistência técnica de verdade: da entrada do aparelho à entrega.</p></template>
+          </article>
+          <article class="project glow reveal" data-tilt data-project="atecedorstore" data-cat="ecommerce">
+            <div class="cover" style="--c1:#5c0b3a;--c2:#ff8fb1" data-open role="button" tabindex="0" aria-label="Abrir prévia de Atecedor Store">
+              <div class="cover-gallery" data-gallery="atecedorstore" data-max="12"></div>
+              <em class="status live">Em andamento</em>
+              <div class="cover-title">ATECEDOR STORE<small>moda feminina</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>E-commerce · MercadoPago · WhatsApp</small>
+              <h3>AtecedorStore — loja de moda feminina</h3>
+              <p>Loja virtual de moda feminina com pagamento pelo MercadoPago e pedido finalizado pelo WhatsApp.</p>
+              <div class="tags"><span class="tag">E-commerce</span><span class="tag">MercadoPago</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-ghost btn-sm" href="https://github.com/vbw1510" target="_blank" rel="noopener"><svg><use href="#i-github"/></svg>Ver no GitHub</a></div>
+            </div>
+            <template class="project-more"><p>E-commerce com catálogo de produtos, carrinho, pagamento pelo MercadoPago e finalização do pedido pelo WhatsApp.</p></template>
+          </article>
+          <article class="project glow reveal" data-tilt data-project="bancada" data-cat="sistemas">
+            <div class="cover" style="--c1:#062e5c;--c2:#5fd4ff" data-open role="button" tabindex="0" aria-label="Abrir prévia de Bancada">
+              <div class="cover-gallery" data-gallery="bancada" data-max="12"></div>
+              <em class="status live">Em andamento</em>
+              <div class="cover-title">BANCADA<small>gestão de oficina</small></div>
+              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
+            </div>
+            <div class="project-body">
+              <small>Node.js · PostgreSQL · JWT</small>
+              <h3>Bancada — gestão de assistência técnica</h3>
+              <p>Ordens de serviço, Kanban, portal do cliente, financeiro, estoque e assinatura digital.</p>
+              <div class="tags"><span class="tag">Kanban</span><span class="tag">Portal do cliente</span><span class="tag">Auditoria</span></div>
+              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-ghost btn-sm" href="https://github.com/vbw1510" target="_blank" rel="noopener"><svg><use href="#i-github"/></svg>Ver no GitHub</a></div>
+            </div>
+            <template class="project-more"><p>Sistema de gestão com ordens de serviço, quadro Kanban, portal do cliente, financeiro, estoque, assinatura digital, PDF, agenda e log de auditoria.</p></template>
+          </article>
         </div>
+        <div class="rot-ui reveal"><div class="rot-dots" aria-label="Mudar grupo de projetos"></div><span class="rot-hint mono">troca sozinho a cada 8 s</span></div>
       </div>
     </section>
+
     <!-- ================= SERVIÇOS (resumo) ================= -->
-    <section class="section" id="servicos">
+    <section class="section section-soft" id="servicos">
       <div class="container">
         <div class="split-head">
           <div class="section-head reveal">
@@ -256,84 +362,6 @@
             <strong>Tablets & outros</strong><small>Videogames e eletrônicos</small>
             <svg class="mini-go"><use href="#i-arrow"/></svg>
           </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= TRANSIÇÃO PARA DESENVOLVIMENTO ================= -->
-    <section class="bridge" aria-label="Também desenvolvo software">
-      <div class="container">
-        <div class="bridge-box glow reveal">
-          <div class="bridge-icon"><svg><use href="#i-bulb"/></svg></div>
-          <div class="bridge-text">
-            <span class="eyebrow" style="margin-bottom:10px"><span class="dot"></span>Além da bancada</span>
-            <h2>Tem uma ideia?<br><span class="grad">Ela pode virar um app.</span></h2>
-            <p>Além de consertar, eu também desenvolvo sites, sistemas, aplicativos e jogos. Do site da sua loja ao sistema completo da sua empresa.</p>
-          </div>
-          <a class="btn btn-primary btn-lg" href="desenvolvimento.html" data-magnetic>Conhecer <svg><use href="#i-arrow"/></svg></a>
-        </div>
-      </div>
-    </section>
-    <!-- ================= PROJETOS EM DESTAQUE ================= -->
-    <section class="section section-soft" id="projetos">
-      <div class="container">
-        <div class="split-head">
-          <div class="section-head reveal">
-            <span class="eyebrow"><span class="dot"></span>Meus maiores projetos</span>
-            <h2>Projetos que <span class="grad">rodam de verdade.</span></h2>
-            <p>Dois jogos no ar e um RPG em desenvolvimento na Unity. Clique para ver as imagens e testar.</p>
-          </div>
-          <a class="btn btn-ghost reveal d1" href="portfolio.html">Ver portfólio completo <svg><use href="#i-arrow"/></svg></a>
-        </div>
-        <div class="projects">
-          <article class="project glow reveal" data-tilt data-project="mt2-viber" data-cat="jogos">
-            <div class="cover" style="--c1:#5c2a0b;--c2:#ffb84d" data-open role="button" tabindex="0" aria-label="Abrir prévia de Mt2 Viber">
-              <div class="cover-gallery" data-gallery="mt2-viber" data-max="12"></div>
-              <em class="status done">Concluído · em atualização</em>
-              <div class="cover-title">MT2 VIBER<small>MMORPG · PC · online</small></div>
-              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
-            </div>
-            <div class="project-body">
-              <small>FreeBSD · MariaDB · C++ · Lua</small>
-              <h3>MT2 Viber — servidor de Metin2</h3>
-              <p>Meu maior projeto: servidor privado brasileiro de Metin2, o clássico RPG online para computador. Está no ar, com jogadores e atualizações constantes.</p>
-              <div class="tags"><span class="tag">MMORPG</span><span class="tag">PC</span><span class="tag">Online</span><span class="tag">FreeBSD</span><span class="tag">C++</span><span class="tag">Lua</span><span class="tag">MariaDB</span></div>
-              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-primary btn-sm" href="https://www.mt2viber.com.br/" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg>Visitar site oficial</a></div>
-            </div>
-            <template class="project-more"><p>O MT2 Viber é um servidor privado BR-PT de Metin2, um MMORPG de ação para PC: o jogador cria o personagem, evolui, enfrenta monstros e joga online com outras pessoas.</p><p>Por trás do jogo: servidor em FreeBSD, banco de dados MariaDB, ajustes no código-fonte em C++, missões em Lua e o site oficial, onde os jogadores se cadastram.</p></template>
-          </article>
-          <article class="project glow reveal d1" data-tilt data-project="terralia-farm" data-cat="jogos">
-            <div class="cover" style="--c1:#0b5c2e;--c2:#7dff9b" data-open role="button" tabindex="0" aria-label="Abrir prévia de Terrália Farm">
-              <div class="cover-gallery" data-gallery="terralia-farm" data-max="12"></div>
-              <em class="status done">Concluído · em atualização</em>
-              <div class="cover-title">TERRÁLIA FARM<small>jogo 3D · celular e PC</small></div>
-              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
-            </div>
-            <div class="project-body">
-              <small>JavaScript · 3D · Web App</small>
-              <h3>Terrália Farm — jogo de fazenda 3D</h3>
-              <p>Jogo de fazenda em 3D: plante, colha, venda e faça a sua fazenda crescer. Roda no celular (na horizontal) e no computador, direto no navegador.</p>
-              <div class="tags"><span class="tag">Jogo 3D</span><span class="tag">Mobile</span><span class="tag">PC</span><span class="tag">Contas online</span></div>
-              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-primary btn-sm" href="https://vbw1510.github.io/terralia/" target="_blank" rel="noopener"><svg><use href="#i-play"/></svg>Jogar agora</a></div>
-            </div>
-            <template class="project-more"><p>O Terrália Farm é um jogo de fazenda em 3D com progressão longa: plantar, colher, vender e expandir a fazenda.</p><p>Tem contas de jogador com progresso salvo, Passe do Fazendeiro com recompensas diárias e jogadores online testando e ajudando a evoluir o jogo, que recebe atualizações constantes.</p></template>
-          </article>
-          <article class="project glow reveal d2" data-tilt data-project="viber-rpg" data-cat="jogos">
-            <div class="cover" style="--c1:#2a0b5c;--c2:#a66bff" data-open role="button" tabindex="0" aria-label="Abrir prévia de Viber Rpg">
-              <div class="cover-gallery" data-gallery="viber-rpg" data-max="12"></div>
-              <em class="status live">Em desenvolvimento</em>
-              <div class="cover-title">VIBER RPG<small>Unity · em desenvolvimento</small></div>
-              <span class="cover-hint"><svg><use href="#i-eye"/></svg>Ver prévia</span>
-            </div>
-            <div class="project-body">
-              <small>Unity · C# · 3D</small>
-              <h3>Viber RPG — RPG na Unity</h3>
-              <p>RPG que estou desenvolvendo na Unity, com cenários e personagens em 3D. Acompanhe a evolução pelas imagens.</p>
-              <div class="tags"><span class="tag">Unity</span><span class="tag">C#</span><span class="tag">3D</span><span class="tag">RPG</span></div>
-              <div class="project-actions"><button type="button" class="preview-btn" data-open><svg><use href="#i-eye"/></svg>Ver prévia</button><a class="btn btn-ghost btn-sm" href="https://www.instagram.com/vitor.botazzo/" target="_blank" rel="noopener"><svg><use href="#i-instagram"/></svg>Acompanhar no Instagram</a></div>
-            </div>
-            <template class="project-more"><p>O Viber RPG é o meu jogo em desenvolvimento na Unity, com cenários, personagens e mecânicas de RPG.</p><p>As imagens mostram as etapas do desenvolvimento e são atualizadas conforme o jogo evolui.</p></template>
-          </article>
         </div>
       </div>
     </section>

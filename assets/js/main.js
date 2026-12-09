@@ -17,6 +17,7 @@ const CONFIG = {
     "botazzo-os":    "",
     "atecedorstore": "",
     "bancada":       "",
+    "casamento":     "",
   },
 
   /* -------- Na bancada: FOTOS --------
@@ -347,14 +348,20 @@ if (car) {
   let idx = 0, timer = null, paused = false;
   car.style.setProperty("--dur", DUR + "ms");
 
-  // Usa a imagem real se ela existir; senão fica o banner desenhado
+  // Foto real de fundo: assets/img/carrossel/<nome>.jpg|jpeg|png|webp (o texto fica na frente)
+  const EXT_FOTO = ["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG"];
   slides.forEach((sl, i) => {
     sl.setAttribute("aria-label", `${i + 1} de ${slides.length}`);
-    const src = sl.dataset.img;
-    if (!src) return;
-    const img = new Image();
-    img.onload = () => { img.alt = ""; img.draggable = false; sl.prepend(img); sl.classList.add("has-img") };
-    img.src = src;
+    const nome = sl.dataset.foto;
+    if (!nome) return;
+    const tenta = e => {
+      if (e >= EXT_FOTO.length) return;
+      const img = new Image();
+      img.onload = () => { img.alt = ""; img.draggable = false; img.className = "slide-bg"; sl.prepend(img); sl.classList.add("has-photo") };
+      img.onerror = () => tenta(e + 1);
+      img.src = `assets/img/carrossel/${nome}.${EXT_FOTO[e]}`;
+    };
+    tenta(0);
   });
 
   const dots = slides.map((_, i) => {
@@ -679,4 +686,79 @@ if (pm) {
   let sx = null;
   pmImg.addEventListener("pointerdown", e => sx = e.clientX);
   pmImg.addEventListener("pointerup", e => { if (sx !== null && Math.abs(e.clientX - sx) > 40) mostra(i + (e.clientX < sx ? 1 : -1)); sx = null });
+}
+
+
+/* =========================================================
+   Página inicial: projetos trocam de grupo sozinhos
+   3 por vez no computador, 2 no tablet, 1 no celular.
+   Pausa enquanto a pessoa mexe (mouse, toque, teclado) ou com a prévia aberta.
+   ========================================================= */
+const rot = $(".rotator[data-rotate]");
+if (rot) {
+  const cards = $$(".project", rot);
+  const dotsBox = $(".rot-dots");
+  const TEMPO = +rot.dataset.rotate || 8000;
+  let pagina = 0, porVez = 3, timer = null, parado = false, naTela = false;
+
+  const colunas = () => getComputedStyle(rot).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+  const paginas = () => Math.ceil(cards.length / porVez);
+
+  function desenhaDots() {
+    dotsBox.innerHTML = "";
+    for (let k = 0; k < paginas(); k++) {
+      const d = document.createElement("button");
+      d.type = "button"; d.className = "car-dot"; d.setAttribute("aria-label", `Projetos, grupo ${k + 1}`);
+      d.addEventListener("click", () => { mostra(k); agenda() });
+      dotsBox.appendChild(d);
+    }
+    dotsBox.parentElement.hidden = paginas() < 2;
+  }
+  function mostra(k) {
+    pagina = (k + paginas()) % paginas();
+    // o último grupo completa com os primeiros, para nunca ficar card sozinho
+    const visiveis = new Set();
+    for (let j = 0; j < porVez; j++) visiveis.add((pagina * porVez + j) % cards.length);
+    const ordem = [...visiveis];
+    cards.forEach((c, idx) => {
+      const on = visiveis.has(idx);
+      c.hidden = !on;
+      c.style.order = on ? ordem.indexOf(idx) : "";
+      if (on) { c.classList.add("visible"); c.classList.remove("rot-in"); void c.offsetWidth; c.classList.add("rot-in") }
+    });
+    $$(".car-dot", dotsBox).forEach((d, i) => {
+      d.classList.remove("active", "done");
+      if (i < pagina) d.classList.add("done");
+      if (i === pagina) { void d.offsetWidth; d.classList.add("active") }
+    });
+  }
+  function agenda() {
+    clearTimeout(timer);
+    rot.parentElement.classList.toggle("rot-paused", parado || !naTela);
+    if (parado || !naTela || paginas() < 2) return;
+    timer = setTimeout(() => { mostra(pagina + 1); agenda() }, TEMPO);
+  }
+  const pausa = v => { parado = v; if (!v) { const d = $$(".car-dot", dotsBox)[pagina]; if (d) { d.classList.remove("active"); void d.offsetWidth; d.classList.add("active") } } agenda() };
+  function ajusta() {
+    const n = Math.min(colunas(), cards.length);
+    if (n !== porVez || !dotsBox.children.length) { porVez = n; pagina = 0; desenhaDots(); mostra(0) }
+    agenda();
+  }
+  dotsBox.parentElement.style.setProperty("--dur", TEMPO + "ms");
+  rot.addEventListener("pointerenter", () => pausa(true));
+  rot.addEventListener("pointerleave", () => pausa(false));
+  rot.addEventListener("focusin", () => pausa(true));
+  rot.addEventListener("focusout", () => pausa(false));
+  rot.addEventListener("touchstart", () => { pausa(true); clearTimeout(rot._t); rot._t = setTimeout(() => pausa(false), 6000) }, { passive: true });
+  new IntersectionObserver(([e]) => { naTela = e.isIntersecting; agenda() }, { threshold: .25 }).observe(rot);
+  document.addEventListener("visibilitychange", () => { naTela = !document.hidden && naTela; agenda() });
+  // prévia aberta também pausa
+  const pmBox = $("#pmodal");
+  if (pmBox) new MutationObserver(() => pausa(!pmBox.hidden)).observe(pmBox, { attributes: true, attributeFilter: ["hidden"] });
+  addEventListener("resize", () => { clearTimeout(rot._r); rot._r = setTimeout(ajusta, 200) });
+  // deslizar no celular troca de grupo
+  let sx = null;
+  rot.addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
+  rot.addEventListener("touchend", e => { if (sx !== null) { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 60) mostra(pagina + (dx < 0 ? 1 : -1)); sx = null } });
+  ajusta();
 }
