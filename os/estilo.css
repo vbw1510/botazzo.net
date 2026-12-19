@@ -95,3 +95,13 @@ dialog::backdrop{background:#000a}dialog p{margin:0 0 12px}
 #login{max-width:420px;margin:6vh auto}#login form{display:grid;gap:14px;margin:18px 0}
 .st.venc{color:var(--bad)}
 @media(max-width:760px){header>div{padding:8px 12px}header nav{order:3;width:100%}header nav button{padding:8px 12px}main{padding-top:16px}h1{font-size:25px}section{padding:14px}.g .m6{grid-column:span 6}}
+
+/* ---------- logo ---------- */
+header{background:#fff;color:#10151d;border-bottom:3px solid #0055ff}
+.marca{height:46px;width:auto;margin-right:auto;display:block}
+header button{color:#10151d}header button:hover{border-color:#0055ff}header button[aria-current=page]{background:#0055ff;color:#fff}#nuvem{border-color:#b9c3d2}
+.a4 .lg{height:9.5mm;width:auto;display:inline-block;margin-left:-.6mm}.a4 .v2 .hd{padding-bottom:.8mm}
+
+.cond{max-height:26vh;overflow:auto;margin:0 0 12px;padding:10px 12px 10px 32px;border:1px solid var(--line);border-radius:6px;font-size:15px}.cond li{margin-bottom:6px}
+.falta{color:var(--bad);font-weight:600}summary{min-height:44px;display:flex;align-items:center;font-size:19px;font-weight:700;cursor:pointer}summary::after{content:"Abrir";margin-left:auto;font-size:15px;color:var(--blue)}details[open] summary::after{content:"Fechar"}
+dialog{max-height:calc(100dvh - 20px);overflow:auto}#quadro{height:min(34vh,260px)}
