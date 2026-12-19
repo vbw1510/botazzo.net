@@ -90,10 +90,10 @@ function papel(cfg,titulo,num,linhas,k=1){
 /* Ordem de serviço em até 2 páginas: dados, condições, fotos e, por último, assinatura.
    Nunca inclui a senha do aparelho nem as anotações internas. */
 const DECL={entrada:'Li as condições do serviço, confirmo os dados, o estado do aparelho e os acessórios descritos nesta ordem, e autorizo a análise técnica.',saida:'Recebi o aparelho e os acessórios e conferi o estado na saída.'};
-const declEntrada=o=>`Li as condições do serviço, confirmo os dados, o estado do aparelho e os acessórios descritos nesta ordem, e autorizo a análise técnica.${o.semTeste?' O aparelho foi recebido sem testar.':''} ${total(o)?`Aprovo o serviço e o valor de ${rs(total(o))} descritos nesta ordem.`:'O valor será informado em orçamento, e o conserto só começa com a minha aprovação.'}`;
+const declEntrada=o=>`Li as condições do serviço, confirmo os dados, o estado do aparelho e os acessórios descritos nesta ordem, e autorizo a análise técnica.${o.semTeste?' O aparelho foi recebido sem testar.':''} ${total(o)?`Aprovo o serviço e o valor de ${rs(total(o))} descritos nesta ordem.`:semCusto(o)?`O conserto é sem custo, pela garantia da ordem Nº ${o.retorno}.`:o.retId?`É retorno de garantia da ordem Nº ${o.retorno}. Se a análise mostrar que não está coberto, o valor será informado em orçamento, e o conserto só começa com a minha aprovação.`:'O valor será informado em orçamento, e o conserto só começa com a minha aprovação.'}`;
 /* Serviços, peças, total, aprovação e pagamentos */
 function quadroValor(p,o,garantia){const {d,L,W,m}=p;
- if(!total(o)){p.destaque('Valor do serviço',o.status==='Devolvido sem conserto'?'Sem cobrança':'A definir. O orçamento será enviado para aprovação antes do conserto.');if(!recebido(o))return p.campos([['Previsão de entrega',br(o.prev)]])}
+ if(!total(o)){p.destaque('Valor do serviço',o.status==='Devolvido sem conserto'?'Sem cobrança':semCusto(o)?`Sem custo. Coberto pela garantia da ordem Nº ${o.retorno}.`:o.retId?'Em análise pela garantia. Se não estiver coberto, o orçamento será enviado para aprovação antes do conserto.':'A definir. O orçamento será enviado para aprovação antes do conserto.');if(!recebido(o))return p.campos([['Previsão de entrega',br(o.prev)]])}
  else{const X=L+W-3,lin=(a,b,c,o2={})=>{const l=p.parte(b,W-70,9.6,o2.b).length,h=m(2.6)+l*p.alt(9.6);p.cabe(h+m(1));p.txt(a,{t:9,c:CINZA,x:L+3,y:p.y+m(1.1),w:24});p.txt(b,{t:9.6,b:o2.b,x:L+27,y:p.y+m(1),w:W-70});p.txt(c,{t:9.6,b:1,x:X,y:p.y+m(1),w:40,al:'right'});p.y+=h;d.setDrawColor(...LINHA).setLineWidth(.2).line(L,p.y,L+W,p.y)};
   for(const i of o.orc)lin(i.t,i.d||'Sem descrição',rs(i.v||0));if(o.desc)lin('Desconto','',rs(-o.desc));
   p.cabe(m(9));d.setFillColor(...CLARO).rect(L,p.y,W,m(7.4),'F');p.txt('Total',{t:11,b:1,x:L+3,y:p.y+m(1.8)});p.txt(rs(total(o)),{t:12,b:1,c:AZUL,x:X,y:p.y+m(1.6),w:60,al:'right'});p.y+=m(10)}
@@ -102,10 +102,10 @@ function quadroValor(p,o,garantia){const {d,L,W,m}=p;
  p.campos([['Aprovação do cliente',total(o)?situOrc(o)+(aprovado(o)?`, ${o.aprov.como.toLowerCase()}, ${quando(o.aprov.em)}`:''):'',1.5],['Pagamento',situPg(o),1.2],['Previsão de entrega',br(o.prev)]]);if(pg)p.campos([['Pagamentos recebidos',pg]])}
 function pdfOS(cfg,o,fotos){let p,bom;for(const k of [1,.95,.9,.86,.8,.74,.68]){p=montaOS(cfg,o,fotos,k);if(p.ok){bom??=p;if(p.inteira)return p.fim()}if(bom&&k<=.86)return bom.fim()}return p.fim()}
 function montaOS(cfg,o,fotos,k){
- const saiu=!!(o.saida||o.assSaida),p=papel(cfg,saiu?'Ordem de serviço, entrada e saída':'Ordem de serviço de entrada',o.num,`Entrada: ${br(o.data)}  |  Situação: ${o.status||'Recebido'}`,k),{d,L,W,m}=p;
+ const saiu=!!(o.saida||o.assSaida),p=papel(cfg,(saiu?'Ordem de serviço, entrada e saída':'Ordem de serviço de entrada'),o.num,`Entrada: ${br(o.data)}  |  Situação: ${o.status||'Recebido'}`,k),{d,L,W,m}=p;
  p.y+=m(2.6);p.txt(saiu?'Registro da entrada e da saída do aparelho. A garantia é dada em termo próprio.':'Comprovante de entrada do aparelho para análise. Este documento não é termo de garantia.',{t:9,c:CINZA});
- p.titulo('Cliente');p.campos([['Nome',o.nome,1.5],['Telefone',o.fone],['CPF ou RG',o.doc]],1);p.campos([['Endereço',o.end]],1);
- p.titulo('Aparelho');p.campos([['Tipo',o.tipo],['Marca',o.marca,1.2],['Modelo',o.modelo,1.3],['Cor',o.cor]],1);p.campos([['Nº de série / IMEI',o.serie,1.3],['Técnico responsável',o.tecnico]],1);p.campos([['Como foi recebido',o.local],['Dados do aparelho',o.dados],['Retorno de garantia da ordem',o.retorno]]);
+ p.titulo('Cliente');p.campos([['Nome',o.nome,1.5],['Telefone',o.fone],['CPF ou RG',o.doc]],1);p.campos([['Endereço',o.end,1.6],['E-mail',o.email]],1);
+ p.titulo('Aparelho');p.campos([['Tipo',o.tipo],['Marca',o.marca,1.2],['Modelo',o.modelo,1.3],['Cor',o.cor]],1);p.campos([['Nº de série / IMEI',o.serie,1.3],['Técnico responsável',o.tecnico]],1);p.campos([['Como foi recebido',o.local],['Dados do aparelho',o.dados],...(o.retId?[]:[['Retorno de garantia da ordem',o.retorno]])]);if(o.retId){const x=originalDe(o);p.campos([['Retorno de garantia','Ordem Nº '+o.retorno],['Serviço anterior',x?.servico,1.6],['Coberto pela garantia',o.cob||'Em análise',1.2]])}
  p.destaque('Problema relatado pelo cliente',o.defeito||'Não informado');
  p.titulo('Como o aparelho chegou');
  if(o.semTeste){p.txt('Recebido sem testar: o problema acima é o relato do cliente e ainda será verificado na análise.',{t:9.5,b:1});p.y+=m(2)}
@@ -126,7 +126,7 @@ function montaOS(cfg,o,fotos,k){
  const cond=o.assEntrada?.cond||termos(cfg);p.titulo('Condições do serviço');p.lista(cond,9);
  /* Assinatura antiga, feita sem ler as condições na tela, mantém a frase que foi mostrada na época */
  const frase=o.assEntrada?.decl?o.assEntrada.decl:o.assEntrada&&!o.assEntrada.cond?'Confirmo os dados, o estado do aparelho e os acessórios marcados nesta ordem, e autorizo a análise técnica.':o.assEntrada?DECL.entrada:declEntrada(o);
- const decl=(o.assSaida?'Na entrada: ':'')+frase+(o.aprov?.img?` No orçamento: ${o.aprov.decl}`:'')+(o.assSaida?' Na retirada: '+(o.assSaida.decl||DECL.saida):''),ha=m(14)+p.parte(decl,W,9).length*p.alt(9)+30;
+ const decl=(o.assSaida?'Na entrada: ':'')+frase+(o.aprov?.img?` No orçamento: ${o.aprov.decl}`:'')+(o.assSaida?' Na retirada: '+(o.assSaida.decl||DECL.saida):'')+(o.corr?` Dados do cliente corrigidos no cadastro em ${quando(o.corr)}; as assinaturas são as originais.`:''),ha=m(14)+p.parte(decl,W,9).length*p.alt(9)+30;
  const todas=fotos.filter(f=>/^data:image\/jpeg/.test(f.data||'')),fs=todas.slice(0,12);let ok=true;
  if(fs.length){p.titulo('Fotos do aparelho');const H=p.FIM-ha-p.y-(todas.length>12?5:0);let melhor={v:0};
   for(let n=2;n<=6;n++){const li=Math.ceil(fs.length/n),w=(W-3*(n-1))/n,h=Math.min(86,H/li-5.5),v=Math.min(w/.75,h);if(v>melhor.v+.5)melhor={v,n,w,h}}

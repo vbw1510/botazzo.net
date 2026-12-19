@@ -142,3 +142,10 @@ label em{font-style:normal;color:var(--bad);font-size:13px}.falta1 input{border-
 .a4 ol.mi{font-size:6.3pt;line-height:1.16;margin-top:1mm}
 @media(max-width:760px){.li{grid-template-columns:104px minmax(0,1fr) 44px}.li input[data-od]{grid-column:1/-1;grid-row:1}.li input[data-ov]{grid-column:2}.cxs{grid-template-columns:repeat(2,minmax(0,1fr))}.cxs .forte{grid-column:1/-1;grid-row:1}}
 .a4 .tx{flex:none}.a4 .v1{height:181mm}.a4 .v1 .f{min-height:6.3mm}.a4 .v1 td{height:4.3mm}.a4 .v1 .sig{padding-top:6mm}.a4 .v2 .f{min-height:6.2mm}.a4 .cut{margin:1.6mm 0 1.6mm}.a4 .v2 .sig{padding-top:4mm}.a4 .v2 .lg{height:8mm}.a4 .v2 .tx{height:7.5mm!important}
+
+/* ---------- versão 6: clientes e garantia ---------- */
+.cl{width:100%;justify-content:space-between;gap:12px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400;padding:11px 6px}.cl:hover{background:var(--pane)}.cl b,.cl small{display:block}.cl small{color:var(--mut);font-size:14px}.cl>small{white-space:nowrap}.cl>span{overflow-wrap:anywhere}
+.menu .cl{display:flex;border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:0 0 14px}.dados dt{font-size:14px;color:var(--mut)}.dados dd{margin:0;overflow-wrap:anywhere}.nomec{margin:0 0 10px}.nomec .lk{font-size:20px}
+.ret{border:2px solid #0055ff}.ret p{margin:0 0 8px}.ret>.lk{margin-top:10px}.ret label:not(.tick){display:block}
+@media(max-width:420px){.abas button{padding-inline:12px;font-size:16px}.dados{grid-template-columns:minmax(0,1fr)}}

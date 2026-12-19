@@ -34,7 +34,7 @@ Faça cópia dos seus dados antes do conserto: alguns reparos podem exigir apaga
 O aparelho é entregue ao cliente ou a quem ele autorizar. Retire em até {prazo} dias após o aviso. Depois disso, a loja poderá notificar você e tomar as medidas legais para dar destino ao aparelho e cobrar o que for devido.`};
 
 /* ===== Estado e utilidades ===== */
-const VERSAO='5';
+const VERSAO='6';
 const $=q=>document.querySelector(q),app=$('#app'),dlg=$('#dlg');
 let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',tecF='',movs=[],cxP='hoje',sess=null;
 const hoje=()=>{const d=new Date;return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -66,7 +66,7 @@ const suspeitas=o=>[!cpfOk(o.doc)&&'o CPF parece ter um número errado',!imeiOk(
 const abre=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
 
 /* ===== Lista ===== */
-const textoDe=o=>norm([n4(o.num),o.num,o.nome,o.fone,o.doc,o.end,o.tipo,nomeAp(o),o.serie,o.defeito,o.estado,o.acOutro,...o.acs.filter(i=>o.veio[i]),...Object.keys(o.sinais).filter(i=>o.sinais[i]),o.servico,o.laudo,...o.orc.map(i=>i.d),formasDe(o),situPg(o),o.notas,o.tecnico,o.status,br(o.data),br(o.saida),o.valor].join(' '));
+const textoDe=o=>norm([n4(o.num),o.num,o.nome,o.fone,o.email,o.doc,o.end,o.tipo,nomeAp(o),o.serie,o.defeito,o.estado,o.acOutro,...o.acs.filter(i=>o.veio[i]),...Object.keys(o.sinais).filter(i=>o.sinais[i]),o.servico,o.laudo,...o.orc.map(i=>i.d),formasDe(o),situPg(o),o.notas,o.tecnico,o.status,br(o.data),br(o.saida),o.valor].join(' '));
 const passa=o=>{if(tecF&&o.tecnico!==tecF)return false;if(!busca)return casa(o,filtro);
  const t=textoDe(o),d=soNum(busca),so=d.length>3&&!/[a-z]/i.test(busca);
  return norm(busca).split(/\s+/).every(p=>t.includes(p))||(so&&[foneDe(o.fone),soNum(o.doc),soNum(o.serie)].some(n=>n.includes(d)))};
@@ -75,14 +75,14 @@ const icone=t=>{const n=norm(t);return `<svg viewBox="0 0 48 48" aria-hidden="tr
 const minis=new Map,miniDe=o=>o.mini||minis.get(o.id);
 const figura=o=>{const m=miniDe(o);return /^data:image\/jpeg/.test(m||'')?`<img src="${esc(m)}" alt="">`:icone(o.tipo)};
 function cartao(o){const inc=incompleta(o),v=vencida(o),st=inc?'Incompleta':v?'Prazo vencido':o.status;
- return `<button class="os" data-abrir="${esc(o.id)}"><span class="fig" data-fig="${esc(o.id)}">${figura(o)}</span><span class="meio"><b>${esc(o.nome||'Sem nome')}</b><span>${esc([o.tipo,nomeAp(o)].filter(Boolean).join(' '))}</span><small>${esc(inc?'Falta '+faltaObr(o).map(x=>x[0]==='fone'?'telefone':'nome').join(' e '):total(o)?`${rs(total(o))}, ${aprovado(o)||fechada(o)?situPg(o).toLowerCase():situOrc(o).toLowerCase()}`:o.defeito||mostraFone(o.fone))}</small></span><span class="fimc"><b>${esc(n4(o.num))}</b><span class="st ${inc||v?'venc':fechada(o)?'fec':o.status==='Pronto'?'Pronto':''}">${esc(st)}</span><small>${esc([br(o.data).slice(0,5),o.tecnico].filter(Boolean).join(', '))}</small></span></button>`}
+ return `<button class="os" data-abrir="${esc(o.id)}"><span class="fig" data-fig="${esc(o.id)}">${figura(o)}</span><span class="meio"><b>${esc(o.nome||'Sem nome')}</b><span>${esc([o.tipo,nomeAp(o)].filter(Boolean).join(' '))}</span><small>${esc(inc?'Falta '+faltaObr(o).map(x=>x[0]==='fone'?'telefone':'nome').join(' e '):semCusto(o)&&!total(o)?`Garantia da ordem ${o.retorno}`:total(o)?`${rs(total(o))}, ${aprovado(o)||fechada(o)?situPg(o).toLowerCase():situOrc(o).toLowerCase()}`:o.defeito||mostraFone(o.fone))}</small></span><span class="fimc"><b>${esc(n4(o.num))}</b><span class="st ${inc||v?'venc':fechada(o)?'fec':o.status==='Pronto'?'Pronto':''}">${esc(st)}</span><small>${esc([br(o.data).slice(0,5),o.tecnico].filter(Boolean).join(', '))}</small></span></button>`}
 function linhas(){const l=vivas().filter(passa).sort((a,b)=>(busca?0:incompleta(b)-incompleta(a))||b.num-a.num),ver=l.slice(0,200);
  $('#linhas').innerHTML=(busca?`<p class="qtd">${l.length} encontrada(s) em todas as ordens, abertas e fechadas</p>`:'')+ver.map(cartao).join('')+(l.length>200?`<p class="qtd">Mostrando as 200 mais recentes de ${l.length}. Use a busca para achar as outras.</p>`:'')||'<p class="qtd">Nenhuma ordem aqui.</p>';buscaMinis(ver)}
 /* Miniatura das ordens antigas, feita uma vez e guardada no aparelho */
 let fazendoMini=false;async function buscaMinis(l){if(fazendoMini)return;fazendoMini=true;try{const fs=await todos('fotos');
  for(const o of l){if(miniDe(o))continue;let f=fs.filter(x=>x.os===o.id&&!x.apagada).sort((a,b)=>(a.quando!=='entrada')-(b.quando!=='entrada')||a.criado-b.criado)[0];if(!f)continue;f=await comImagem(f);if(!/^data:image\//.test(f.data||''))continue;
   const m=await encolhe(f.data,150,.7);minis.set(o.id,m);await por('misc',{id:'mini-'+o.id,m});const e=document.querySelector(`[data-fig="${CSS.escape(o.id)}"]`);if(e)e.innerHTML=figura(o)}}catch(e){console.warn('mini',e)}fazendoMini=false}
-const abas=v=>`<nav class="abas"><button data-v="lista" ${v==='lista'?'aria-current="page"':''}>Ordens</button><button data-v="caixa" ${v==='caixa'?'aria-current="page"':''}>Caixa</button></nav>`;
+const abas=v=>`<nav class="abas"><button data-v="lista" ${v==='lista'?'aria-current="page"':''}>Ordens</button><button data-v="clientes" ${v==='clientes'?'aria-current="page"':''}>Clientes</button><button data-v="caixa" ${v==='caixa'?'aria-current="page"':''}>Caixa</button></nav>`;
 function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.forEach(o=>cont[o.num]=(cont[o.num]||0)+1);const rep=Object.keys(cont).filter(n=>cont[n]>1),tecs=[...new Set([...cfg.tecnicos,...v.map(o=>o.tecnico)].filter(Boolean))];
  const fs=['abertas',...(c('incompletas')?['incompletas']:[]),...(c('vencidas')?['vencidas']:[]),...(c('receber')?['receber']:[]),'Pronto','fechadas','todas',...STATUS.filter(x=>x!=='Pronto'&&!FIM.includes(x)&&c(x))];if(!fs.includes(filtro))filtro='abertas';
  app.innerHTML=`${abas('lista')}<div class="top"><h1>Ordens de serviço</h1><span id="saved" role="status"></span><button class="pri nova" id="nova">Nova ordem</button></div>
@@ -94,7 +94,7 @@ function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.fo
 
 /* ===== Ficha ===== */
 const E=()=>!!atual.assEntrada,S=()=>!!atual.assSaida;
-const TRAVA_E=['num','data','nome','doc','end','tipo','marca','modelo','cor','serie','defeito','acOutro','estado','local','dados','retorno'],TRAVA_S=['servico','garantia','saida'];
+const TRAVA_E=['num','data','nome','doc','end','email','tipo','marca','modelo','cor','serie','defeito','acOutro','estado','local','dados','retorno'],TRAVA_S=['servico','garantia','saida'];
 const dis=p=>(TRAVA_E.includes(p)&&E())||(TRAVA_S.includes(p)&&S())?'disabled':'';
 const OBR=['nome','fone'];
 const campo=(l,p,cls='',x='')=>`<label class="${cls}"><span>${l}${OBR.includes(p)?' <em>obrigatório</em>':''}</span><input id="c-${p}" data-p="${p}" value="${esc(atual[p])}" ${x} ${dis(p)}></label>`;
@@ -108,18 +108,20 @@ function alertas(o){const a=[];
  for(const i of o.itens){const c=o.check[i];if(c?.e==='ok'&&c?.s==='def')a.push(`"${i}" entrou OK e está saindo com defeito`)}
  if(FIM.includes(o.status))for(const i of o.acs)if(o.veio[i]&&!o.voltou[i])a.push(`"${i}" não foi marcado como devolvido`);
  if(['Em conserto','Pronto'].includes(o.status)&&total(o)&&!aprovado(o))a.push(`o cliente ainda não aprovou o valor de ${rs(total(o))}`);
- if(saldo(o)<0&&total(o))a.push(`o cliente pagou ${rs(-saldo(o))} a mais`);return a}
+ if(saldo(o)<0&&total(o))a.push(`o cliente pagou ${rs(-saldo(o))} a mais`);
+ return [...a,...alertaRet(o)]}
 function pintaAlertas(){const a=[...alertas(atual),...suspeitas(atual)],e=$('#alertas'),l=$('#lembrete');if(e){e.hidden=!a.length;e.textContent='Confira: '+a.join('; ')+'.'}
  if(l){const f=faltaOpc(atual);l.hidden=!f.length||E();l.textContent='Ainda em branco: '+f.join(', ')+'.'}
  for(const [p,ok] of [['nome',String(atual.nome||'').trim().length>1],['fone',foneOk(atual.fone)]]){const c=$('#c-'+p);if(c)c.closest('label').classList.toggle('falta1',!ok)}}
 function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.tecnico||''])],tipos=[...new Set([...cfg.tipos.map(t=>t.n),o.tipo])];
  app.innerHTML=`<div class="top"><h1>${R?'Nova ordem':'Ordem'} <span id="numt">${esc(n4(o.num))}</span></h1><span id="saved" role="status"></span></div>
  <p class="note bad" id="alertas" hidden></p><p class="note" id="lembrete" hidden></p>
- ${R?'':`<section class="fase"><div><small>Situação</small><b>${esc(o.status)}</b></div>${fechada(o)?'<button id="reabrir">Reabrir ordem</button>':'<button class="pri" id="entregar">Entregar e fechar</button>'}</section>`}${E()?'<p class="note">Entrada assinada pelo cliente. Para proteger a assinatura, os dados da entrada ficaram travados.</p>':''}
+ ${R?'':`<section class="fase"><div><small>Situação</small><b>${esc(o.status)}</b></div>${fechada(o)?`<div class="row">${o.status==='Entregue'?'<button class="pri" id="retorno">Retorno de garantia</button>':''}<button id="reabrir">Reabrir ordem</button></div>`:'<button class="pri" id="entregar">Entregar e fechar</button>'}</section>`}${E()?'<p class="note">Entrada assinada pelo cliente. Para proteger a assinatura, os dados da entrada ficaram travados.</p>':''}
  ${R?'':`<section><div class="g">${campo('Número','num','w3 m6','type="number" min="1" inputmode="numeric"')}${campo('Data de entrada','data','w3 m6','type="date"')}${sel('Situação','status',STATUS)}<div class="w3" style="align-self:end"><button id="zap" style="width:100%">Avisar no WhatsApp</button></div></div>${o.avisos?.length?`<p style="margin-bottom:0">Avisos abertos no WhatsApp: ${esc(o.avisos.map(quando).join('; '))}</p>`:''}</section>`}
  <section><div class="g"><label class="w12"><span>Técnico responsável por este aparelho</span><select id="c-tecnico" data-p="tecnico">${tecs.map(x=>`<option value="${esc(x)}" ${x===(o.tecnico||'')?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></div></section>
- <section><h2>Cliente</h2><div class="g">${campo('Nome','nome','w8','autocomplete="off" list="nomes"')}${campo('Telefone com DDD','fone','','type="tel" autocomplete="off"')}${campo('Endereço','end','w8','autocomplete="off"')}${campo('CPF ou RG','doc','','autocomplete="off"')}</div><datalist id="nomes">${[...new Set(vivas().map(x=>x.nome).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist><p id="cli" hidden></p></section>
- <section><h2>Aparelho</h2><div class="g">${sel('Tipo','tipo',tipos,'w6')}${campo('Marca','marca','w6')}${campo('Modelo','modelo','w6 m6')}${campo('Cor','cor','w6 m6')}${campo('Número de série ou IMEI','serie','w6')}${campo('Senha do aparelho (apagada na entrega)','senha','w6','autocomplete="off"')}${area('O que o cliente relatou','defeito')}${sel('Como recebeu','local',['','Retirado com o cliente','Entregue pelo cliente','Atendimento no local'],'w6')}${sel('Dados do aparelho','dados',['','Cliente já fez cópia','Pode apagar os dados','Não pode apagar os dados','Não se aplica'],'w6')}${campo('É retorno de garantia? Número da ordem anterior','retorno','w12','inputmode="numeric"')}</div></section>
+ ${blocoRet()}<section>${blocoCli()}</section>
+ <section><h2>Aparelho</h2>${chipsAp()}<div class="g">${sel('Tipo','tipo',tipos,'w6')}${campo('Marca','marca','w6')}${campo('Modelo','modelo','w6 m6')}${campo('Cor','cor','w6 m6')}${campo('Número de série ou IMEI','serie','w6')}${campo('Senha do aparelho (apagada na entrega)','senha','w6','autocomplete="off"')}${area('O que o cliente relatou','defeito')}${sel('Como recebeu','local',['','Retirado com o cliente','Entregue pelo cliente','Atendimento no local'],'w6')}${sel('Dados do aparelho','dados',['','Cliente já fez cópia','Pode apagar os dados','Não pode apagar os dados','Não se aplica'],'w6')}${o.retId?'':campo('É retorno de garantia? Número da ordem anterior','retorno','w12','inputmode="numeric"')}</div></section>
+ ${histAp()}
  <section><h2>Serviço e valor</h2><div id="orc">${valores()}</div></section>
  <section><h2>O que veio junto</h2><div class="row">${o.acs.map(i=>tick('veio',i)).join('')}${tick('veio','nenhum','Só o aparelho, sem acessório')}</div>${campo('Outros acessórios','acOutro')}</section>
  <section><h2>Estado na entrada</h2><div class="row">${SINAIS.map(i=>tick('sinais',i)).join('')}</div>${area('Detalhes (onde está o risco, a trinca etc.)','estado')}
@@ -139,7 +141,7 @@ function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.t
 async function pintaFotos(){const id=atual?.id;if(!id)return;const l=await fotosDe(id);if(atual?.id!==id)return;
  document.querySelectorAll('[data-fotos]').forEach(e=>{const q=e.dataset.fotos,tr=q==='entrada'?E():S();
   e.innerHTML=l.filter(f=>f.quando===q).map(f=>`<figure>${/^data:image\//.test(f.data||'')?`<img src="${esc(f.data)}" alt="Foto da ${esc(q)}">`:'<p>Foto na nuvem. Conecte para ver.</p>'}${tr?'':`<button data-xfoto="${esc(f.id)}">Remover</button>`}</figure>`).join('')})}
-const temAlgo=o=>o.nome||o.marca||o.fone||o.defeito||oss.some(x=>x.id===o.id);
+const temAlgo=o=>o.retId||o.nome||o.marca||o.fone||o.defeito||oss.some(x=>x.id===o.id);
 async function salva(){clearTimeout(timer);timer=null;const o=atual;if(!o||!temAlgo(o))return true;
  const n=parseInt(o.num,10);if(!(n>0)){diz('Não salvo: informe o número');return false}
  if(vivas().some(x=>x.id!==o.id&&x.num===n)){if(o.numAuto&&!o.assEntrada){o.num=prox();const t=$('#numt'),c=$('#c-num');if(t)t.textContent=n4(o.num);if(c)c.value=o.num;return salva()}diz(`Não salvo: já existe a ordem ${n4(n)}`);return false}
@@ -147,7 +149,10 @@ async function salva(){clearTimeout(timer);timer=null;const o=atual;if(!o||!temA
  catch(e){diz('Não foi possível salvar: '+(e?.message||'erro no navegador'));return false}}
 const mudou=()=>{diz('Salvando…');clearTimeout(timer);timer=setTimeout(salva,400);pintaAlertas()};
 const refaz=()=>{const y=scrollY;ficha();scrollTo(0,y)};
-function nova(){const r=true;sincroniza();const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={numAuto:true,tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],garantia:90,check:{},veio:{},voltou:{},sinais:{}};rapida=r;usa(completa(atual),true);vai('ficha')}
+function novaPara(c,ret){nova(c,ret)}
+function nova(c,ret){const r=true;sincroniza();if(!c?.id)c=null;const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={numAuto:true,tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],garantia:90,check:{},veio:{},voltou:{},sinais:{}};if(c){atual.cli=c.id;for(const k of DC)atual[k]=c[k]||''}
+ if(ret){const x=acha(ret.tipo),n=x.n===ret.tipo;Object.assign(atual,{tipo:ret.tipo,marca:ret.marca,modelo:ret.modelo,cor:ret.cor,serie:ret.serie,itens:n?[...x.ck]:[...ret.itens],acs:n?[...x.ac]:[...ret.acs],retId:ret.id,retorno:n4(ret.num),cob:COBRE[0]})}
+ rapida=r;usa(completa(atual),true);if(ret)ev(`Retorno de garantia da ordem ${n4(ret.num)}`);vai('ficha')}
 
 /* ===== Histórico de alterações ===== */
 const quem=()=>loc.get('quem','');
@@ -162,9 +167,6 @@ function anota(o){if(!sess||o!==atual)return;const c=sess.nova?[]:diferencas(ses
 const verHist=o=>abre(`<h2>Histórico da ordem ${esc(n4(o.num))}</h2><p>Só aparece aqui no sistema. Não sai no PDF do cliente.</p><ol class="hist">${[...o.hist].reverse().map(h=>`<li><b>${esc(quando(h.em))}</b> ${esc(h.q||'sem identificação')}<ul>${[...(h.e||[]),...(h.c||[])].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')||'<li>Nada registrado ainda.</li>'}</ol><button data-fecha>Fechar</button>`);
 const perguntaQuem=()=>abre(`<h2>Quem está usando este aparelho?</h2><p>O nome fica no histórico de alterações e no caixa. Você muda depois em Ajustes, Técnicos.</p><div class="menu">${cfg.tecnicos.map(x=>`<button data-quem="${esc(x)}"><b>${esc(x)}</b></button>`).join('')}</div>`);
 
-/* ===== Cliente que já veio antes ===== */
-function anterior(){if(E())return null;const f=foneDe(atual.fone),n=norm(atual.nome).trim();return vivas().filter(x=>x.id!==atual.id&&((foneOk(f)&&foneDe(x.fone)===f)||(n.length>3&&norm(x.nome).trim()===n))).sort((a,b)=>b.num-a.num)[0]}
-function pintaCliente(){const e=$('#cli');if(!e)return;const a=anterior(),falta=a&&['nome','fone','doc','end'].filter(k=>a[k]&&!String(atual[k]||'').trim());e.hidden=!falta?.length;if(falta?.length)e.innerHTML=`<button id="puxa">Preencher com os dados de ${esc(a.nome)} (ordem ${esc(n4(a.num))})</button>`}
 
 /* ===== Serviço, valor e aprovação ===== */
 function valores(){const o=atual,tr=S();
@@ -175,7 +177,7 @@ function valores(){const o=atual,tr=S();
 /* Total, aprovação e pagamento: redesenha enquanto se digita, sem mexer nos campos */
 function acoes(){const o=atual,t=total(o),si=situOrc(o),pg=o.pgs||[];
  return `<div class="tot"><span>Total</span><b id="o-total">${esc(rs(t))}</b></div><p id="o-sit" class="sit ${aprovado(o)?'bom':recusado(o)?'mau':''}">${esc(si)}${aprovado(o)?`: ${esc(o.aprov.como.toLowerCase())}, ${esc(quando(o.aprov.em))}`:''}</p>
- ${t?'':'<p class="dica">Ainda sem valor? Pode deixar assim. A ordem sai como "valor a definir" e você manda o orçamento depois.</p>'}
+ ${t?'':semCusto(o)?'<p class="dica">Sem custo: coberto pela garantia.</p>':'<p class="dica">Ainda sem valor? Pode deixar assim. A ordem sai como "valor a definir" e você manda o orçamento depois.</p>'}
  ${t&&!aprovado(o)&&!fechada(o)?`${!E()?'<p class="dica">Se o cliente assinar a entrada com este valor, ele já fica aprovado.</p>':''}<div class="row"><button class="zap" id="orc-zap">Enviar orçamento no WhatsApp</button><button id="orc-resp">Registrar resposta do cliente</button></div>`:''}
  ${t||pg.length?`<h2 style="margin-top:18px">Pagamento</h2>${pg.map(x=>`<div class="pg ${x.estorno?'est':''}"><span><b>${esc(rs(x.v))}</b> ${esc(x.f)}<small>${esc(quando(x.em))}${x.q?', '+esc(x.q):''}${x.estorno?', estornado':''}</small></span>${x.estorno?'':`<button data-est="${esc(x.id)}">Estornar</button>`}</div>`).join('')}<div class="tot"><span>${saldo(o)>0?'Falta receber':'Situação'}</span><b>${esc(saldo(o)>0?rs(saldo(o)):situPg(o))}</b></div>${saldo(o)>0?'<button class="pri" id="receber">Receber pagamento</button>':''}`:''}`}
 const pintaOrc=()=>{const e=$('#orc');if(e)e.innerHTML=valores()};
@@ -236,7 +238,7 @@ async function preparaEnvio(gar){
  <ol class="passos"><li><b>Abra a conversa com ${esc(mostraFone(o.fone))}</b><p>Funciona mesmo sem o contato salvo. Envie a mensagem que já vai escrita.</p><button class="zap" id="p-zap" data-gar="${gar?1:''}">Abrir conversa</button></li>
  <li><b>Volte aqui e mande o PDF</b><p>${pode?'Escolha o WhatsApp. A conversa que você acabou de abrir aparece entre as primeiras.':'Neste navegador, baixe o PDF e anexe na conversa.'}</p>${pode?'<button class="pri" id="p-share">Enviar PDF</button> ':''}<button id="p-baixa" class="${pode?'':'pri'}">Baixar PDF</button></li></ol><button data-fecha>Fechar</button>`)}
 /* Só segue com nome, telefone e número da ordem corretos */
-async function trava(){const f=faltaObr(atual);if(f.length){pedeObr(f);return false}if(!await salva()){const t=$('#saved')?.textContent;abre(`<h2>Ordem não salva</h2><p>${esc(t)}</p><button data-fecha>Corrigir</button>`);return false}return true}
+async function trava(){const f=faltaObr(atual);if(f.length){pedeObr(f);return false}if(!cliDe(atual.cli)){await vincula(atual);refaz()}if(!await salva()){const t=$('#saved')?.textContent;abre(`<h2>Ordem não salva</h2><p>${esc(t)}</p><button data-fecha>Corrigir</button>`);return false}return true}
 const pedeObr=(f,sair)=>abre(`<h2>Falta o obrigatório</h2><p>Preencha: ${esc(f.map(x=>x[1]).join(' e '))}.</p><div class="row"><button class="pri" data-ir="${f[0][0]}">Preencher agora</button>${sair?'<button id="rascunho">Deixar incompleta e sair</button>':''}</div>`);
 async function fechaFicha(){if(!temAlgo(atual))return vai('lista');const f=faltaObr(atual);if(f.length)return pedeObr(f,true);if(!await trava())return;
  const op=E()?[]:faltaOpc(atual),su=suspeitas(atual);if(!op.length&&!su.length){avisa(`Ordem ${n4(atual.num)} salva`);return vai('lista')}
@@ -253,7 +255,7 @@ async function entrega(){if(!await trava())return;const o=atual,veio=o.acs.filte
  <p id="a-msg" role="status" class="falta"></p><div class="row">${S()?'<button class="pri" id="e-fim">Fechar ordem</button>':'<button class="pri" id="e-ass">Cliente assinar e fechar</button><button id="e-fim">Fechar sem assinatura</button>'}<button data-fecha>Cancelar</button></div>`)}
 function fechaEntrega(b){const o=atual,st=$('#e-status').value,dv=st!=='Entregue',sv=$('#e-servico').value.trim(),nao=[...document.querySelectorAll('.e-volta')].filter(x=>!x.checked).map(x=>x.value),rec=cent($('#e-rec').value),fo=$('#e-forma').value;
  let orc=o.orc,desc=o.desc;if(!S()){if(dv){const t=cent($('#e-taxa').value);orc=t?[{t:'Serviço',d:'Taxa de análise',v:t}]:[];desc=0}else if(!orc.length&&cent($('#e-valor')?.value))orc=[{t:'Serviço',d:sv||'Serviço',v:cent($('#e-valor').value)}]}
- const n={...o,orc,desc},t=total(n),fica=saldo(n)-(fo?rec:0),pend=[!dv&&!sv&&'o serviço feito está em branco',!dv&&!t&&'a ordem está sem valor',nao.length&&`falta devolver: ${nao.join(', ')}`,!dv&&t&&!aprovado(n)&&b.id==='e-fim'&&'o cliente não aprovou este valor',fica>0&&`vai ficar faltando receber ${rs(fica)}`,fica<0&&(recebido(n)||fo)&&`o cliente terá pago ${rs(-fica)} a mais`].filter(Boolean),chave=b.id+pend.join();
+ const n={...o,orc,desc},t=total(n),fica=saldo(n)-(fo?rec:0),pend=[!dv&&!sv&&'o serviço feito está em branco',!dv&&!t&&!semCusto(o)&&'a ordem está sem valor',nao.length&&`falta devolver: ${nao.join(', ')}`,!dv&&t&&!aprovado(n)&&b.id==='e-fim'&&'o cliente não aprovou este valor',fica>0&&`vai ficar faltando receber ${rs(fica)}`,fica<0&&(recebido(n)||fo)&&`o cliente terá pago ${rs(-fica)} a mais`].filter(Boolean),chave=b.id+pend.join();
  if(pend.length&&dlg.dataset.ok!==chave){dlg.dataset.ok=chave;$('#a-msg').textContent=`Atenção: ${pend.join('; ')}. Toque de novo para continuar assim mesmo.`;return false}delete dlg.dataset.ok;
  if(!S()){if(dv&&o.orc.length)o.orcRec={orc:o.orc,desc:o.desc};Object.assign(o,{orc,desc,servico:dv?o.servico:sv,garantia:$('#e-garantia').value});o.saida||=hoje();document.querySelectorAll('.e-volta').forEach(x=>o.voltou[x.value]=x.checked)}
  if(fo&&rec)paga(rec,fo);Object.assign(o,{status:st,senha:''});return true}
@@ -284,7 +286,7 @@ async function config(){const c=(l,k,x='w6',a='')=>`<label class="${x}"><span>${
 const salvaCfg=async()=>{try{await grava('config',cfg);diz('Salvo');agendaPasta()}catch{diz('Não foi possível salvar')}};
 
 /* ===== Backup ===== */
-const pacote=async comFotos=>{const fs=(await todos('fotos'));const p=['{"app":"os-botazzo","v":2,"cfg":',JSON.stringify(cfg),',"os":',JSON.stringify(oss),',"caixa":',JSON.stringify(movs),',"fotos":['];
+const pacote=async comFotos=>{const fs=(await todos('fotos'));const p=['{"app":"os-botazzo","v":2,"cfg":',JSON.stringify(cfg),',"os":',JSON.stringify(oss),',"caixa":',JSON.stringify(movs),',"clientes":',JSON.stringify(clis),',"fotos":['];
  for(let i=0;i<fs.length;i++){let f=fs[i];if(comFotos&&!f.apagada)f=await comImagem(f);if(!comFotos){f={...f};delete f.data}p.push((i?',':'')+JSON.stringify(f))}p.push(']}');return new Blob(p,{type:'application/json'})};
 async function autoBaixa(){const d=loc.get('dias',7),b=loc.get('backup',0);if(!d||!vivas().length||Date.now()-b<d*864e5||(loc.get('mudou',0)<=b))return;
  if((await um('misc','pasta'))&&loc.get('pastaOk',0)>Date.now()-d*864e5)return;
@@ -311,8 +313,9 @@ async function restaura(arqs){try{const j=arqs.find(a=>/\.json$/i.test(a.name));
  for(const x of d.fotos||[]){if(!x||typeof x.id!=='string')continue;const l=await um('fotos',x.id);if(l?.data||(l&&l.alterado>=(x.alterado||0)&&!x.data&&!jpg.has(x.id)))continue;
   const f={criado:parseInt(x.id.slice(0,8),36)||0,...x,...l};delete f.enviado;if(jpg.has(x.id))f.data=await urlDe(new Blob([jpg.get(x.id)],{type:'image/jpeg'}));if(f.data&&!/^data:image\/jpeg/.test(f.data))continue;await grava('foto',f)}
  for(const m of d.caixa||[]){if(!m||!/^cx-[a-z0-9]+$/.test(m.id)||!Number.isInteger(m.v)||movs.some(x=>x.id===m.id&&(x.alterado||0)>=(m.alterado||0)))continue;await grava('config',m)}
+ for(const c of d.clientes||[]){if(!c||!/^cl-[a-z0-9]+$/.test(c.id)||typeof c.nome!=='string'||clis.some(x=>x.id===c.id&&(x.alterado||0)>=(c.alterado||0)))continue;await grava('config',c)}
  const reserva=Math.max(cfg.next||1,d.cfg?.next||1);if(d.cfg&&!cfg.alterado&&d.v===2)cfg={...cfg,...d.cfg};cfg.next=reserva;await grava('config',cfg);
- await carrega();await config();diz(`${n} ordens restauradas${pulo?`, ${pulo} já estavam atualizadas`:''}`)}catch(e){diz('Não restaurado: '+e.message)}}
+ await carrega();if(!sessao)await migraClientes();await config();diz(`${n} ordens restauradas${pulo?`, ${pulo} já estavam atualizadas`:''}`)}catch(e){diz('Não restaurado: '+e.message)}}
 const encolhe=(src,max,q)=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};i.onerror=()=>no(Error('imagem não reconhecida'));i.src=src});
 const reduz=arq=>new Promise((ok,no)=>{const u=URL.createObjectURL(arq),i=new Image;i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};i.onerror=()=>{URL.revokeObjectURL(u);no(Error('imagem não reconhecida'))};i.src=u});
 
@@ -325,22 +328,22 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='f-login')return;e
 
 /* ===== Navegação e eventos ===== */
 const podeEntrar=()=>loc.get('conta')||loc.get('local');
-function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,caixa,config,login})[vista]()}
+function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,caixa,clientes,cliente,config,login})[vista]()}
 /* O botão Voltar do celular anda por estas telas e só sai do sistema na lista */
-const tela=()=>({v:vista,aba:vista==='config'?aba:'',id:vista==='ficha'?atual?.id:'',r:rapida});
+const tela=()=>({v:vista,aba:vista==='config'?aba:'',id:vista==='ficha'?atual?.id:vista==='cliente'?cliId:'',r:rapida});
 function vai(v,a=''){if(v==='lista'){if(history.state?.v&&history.state.v!=='lista')return history.go(-(history.state.n||1));vista='lista';atual=null;return mostra()}
  vista=v;aba=a;history.pushState({...tela(),n:(history.state?.n||0)+1},'');mostra();scrollTo(0,0)}
 addEventListener('popstate',async e=>{const st=e.state||{v:'lista'};if(dlg.open)dlg.close();
- if(vista==='ficha'&&atual){const o=atual;if(!await salva()){history.pushState({...tela(),n:(st.n||0)+1},'');return abre(`<h2>Ordem não salva</h2><p>${esc($('#saved')?.textContent)}</p><button data-fecha>Corrigir</button>`)}
+ if(vista==='ficha'&&atual){const o=atual;if(!faltaObr(o).length&&!cliDe(o.cli))await vincula(o);if(!await salva()){history.pushState({...tela(),n:(st.n||0)+1},'');return abre(`<h2>Ordem não salva</h2><p>${esc($('#saved')?.textContent)}</p><button data-fecha>Corrigir</button>`)}
   if(temAlgo(o)){const f=faltaObr(o);if(f.length)avisa(`Ordem ${n4(o.num)} guardada como incompleta: falta ${f.map(x=>x[0]==='fone'?'telefone':'nome').join(' e ')}`);else if(st.v!=='ficha')avisa(`Ordem ${n4(o.num)} salva`)}}
- const o=st.v==='ficha'&&oss.find(x=>x.id===st.id&&!x.apagada);usa(o?completa(o):null);vista=st.v==='ficha'&&!o?'lista':st.v||'lista';aba=st.aba||'';rapida=!!(o&&st.r);mostra();scrollTo(0,0)});
+ const o=st.v==='ficha'&&oss.find(x=>x.id===st.id&&!x.apagada);usa(o?completa(o):null);vista=st.v==='ficha'&&!o?'lista':st.v||'lista';aba=st.aba||'';if(st.v==='cliente')cliId=st.id;rapida=!!(o&&st.r);mostra();scrollTo(0,0)});
 const certeza=(b,t)=>{if(b.dataset.certeza)return true;b.dataset.certeza=1;b.textContent=t;return false};
 const C={
  nova,salvar:fechaFicha,rascunho(){dlg.close();vai('lista')},voltar:()=>vista==='ficha'?fechaFicha():history.state?.n?history.back():vai('lista'),ajustes:()=>{if(vista==='ficha')return fechaFicha();if(vista!=='config')vai('config')},
  mais(){abre(`<h2>Ordem ${esc(n4(atual.num))}</h2><div class="menu"><button id="imp"><b>Imprimir as duas vias</b></button><button id="garantia"><b>Termo de garantia</b></button><button id="historico"><b>Histórico de alterações</b></button>${rapida?'':'<button id="zap"><b>Avisar a situação no WhatsApp</b></button>'}<button id="apagar" class="danger"><b>Mover para a lixeira</b></button></div><button data-fecha>Fechar</button>`)},
  entregar:entrega,async 'e-fim'(b){if(!fechaEntrega(b))return;refaz();if(await salva())pronta()},async 'e-ass'(b){if(!fechaEntrega(b))return;const st=atual.status;refaz();if(await salva())assinar('assSaida')},
  reabrir(b){if(!certeza(b,'Toque de novo para reabrir'))return;const o=atual;o.status='Em análise';if(o.assSaida){delete o.assSaida;ev('Assinatura da retirada removida')}o.saida='';if(o.orcRec){Object.assign(o,o.orcRec);delete o.orcRec}ev('Ordem reaberta');refaz();mudou()},
- async 'z-ok'(b){const v=$('#z-fone').value;if(!foneOk(v))return $('#a-msg').textContent='Número incompleto. Digite o DDD e o número.';atual.fone=mostraFone(v);refaz();dlg.close();await preparaEnvio(!!b.dataset.gar)},recarrega:()=>location.reload(),
+ async 'z-ok'(b){const v=$('#z-fone').value;if(!foneOk(v))return $('#a-msg').textContent='Número incompleto. Digite o DDD e o número.';atual.fone=mostraFone(v);const cl=cliDe(atual.cli);if(cl)await gravaCli({...cl,fone:atual.fone});refaz();dlg.close();await preparaEnvio(!!b.dataset.gar)},recarrega:()=>location.reload(),
  completa:()=>{rapida=false;ficha();scrollTo(0,0)},
  semteste(){atual.semTeste=!atual.semTeste;for(const i of atual.itens){const c=atual.check[i]??={};if(atual.semTeste)c.e??='nt';else if(c.e==='nt')delete c.e}refaz();mudou()},
  enviar:()=>preparaEnvio(false),garantia:()=>preparaEnvio(true),
@@ -360,7 +363,8 @@ const C={
  async 'r-ok'(){const v=cent($('#r-v').value),f=$('#r-f').value;if(!v)return $('#a-msg').textContent='Digite o valor recebido.';if(!f)return $('#a-msg').textContent='Escolha a forma de pagamento.';if(v>saldo(atual)&&dlg.dataset.ok!=='m'+v){dlg.dataset.ok='m'+v;return $('#a-msg').textContent=`É ${rs(v-saldo(atual))} a mais do que falta. Toque de novo se estiver certo.`}delete dlg.dataset.ok;paga(v,f);dlg.close();refaz();await salva()},
  'cx-sai':()=>lanca('saida'),'cx-ent':()=>lanca('entrada'),'cx-csv':()=>baixa(new Blob([csv(noPeriodo())],{type:'text/csv'}),`caixa-${cxP}-${hoje()}.csv`),
  async 'm-ok'(b){const d=$('#m-d').value.trim(),v=cent($('#m-v').value);if(!d||!v)return $('#a-msg').textContent='Preencha a descrição e o valor.';const m={id:'cx-'+uid(),t:b.dataset.tp,d,v,f:$('#m-f').value,q:quem(),em:Date.now()};await grava('config',m);movs.push(m);dlg.close();caixa();agendaPasta()},
- puxa(){const a=anterior();if(!a)return;for(const k of ['nome','fone','doc','end'])if(a[k]&&!String(atual[k]||'').trim())atual[k]=a[k];refaz();mudou()},
+ 'cli-novo':()=>editaCli(null),'cli-esc':()=>escolhe('os'),'cli-troca'(){atual.cli='';for(const k of DC)atual[k]='';refaz();escolhe('os')},'cli-junta':()=>escolhe('junta'),'n-ok':salvaCli,'ret-ok'(){const o=atual;dlg.close();novaPara(cliDe(o.cli),o)},retorno:async()=>{if(await trava())pedeRetorno()},
+ 'cli-os':()=>novaPara(cliDe(cliId)),'cli-zap'(){const c=cliDe(cliId);abreZap(c,`${ola(c)}. `)},async 'cli-apaga'(b){if(!certeza(b,'Toque de novo para apagar'))return;await gravaCli({...cliDe(cliId),apagada:true});history.back()},
  'a-limpa':()=>$('#quadro').limpa(),
  async 'p-share'(){try{await navigator.share({files:[pdfPronto],title:pdfPronto.name});dlg.close()}catch(e){if(e.name!=='AbortError')baixa(pdfPronto,pdfPronto.name)}},
  'p-baixa':()=>baixa(pdfPronto,pdfPronto.name),'p-zap':b=>abreZap(atual,`${ola(atual)}, segue ${b.dataset.gar?'o termo de garantia da':'a'} sua ordem de serviço ${n4(atual.num)}.`),
@@ -385,9 +389,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.est){if(certeza(b,'Toque de novo para estornar')){const x=atual.pgs.find(x=>x.id===d.est);x.estorno=Date.now();ev(`Estornou ${rs(x.v)} (${x.f})`);refaz();await salva()}}
  else if(d.xmov){if(certeza(b,'Toque de novo')){const m=movs.find(x=>x.id===d.xmov);m.apagada=true;await grava('config',m);caixa()}}
  else if('fecha' in d)dlg.close();
- else if(d.ir){dlg.close();const c=$('#c-'+d.ir);c?.focus();c?.scrollIntoView({block:'center'})}
+ else if(d.ir){dlg.close();const c=$('#c-'+d.ir);if(!c&&cliDe(atual?.cli))return editaCli(cliDe(atual.cli),'os');c?.focus();c?.scrollIntoView({block:'center'})}
  else if(d.aba)vai('config',d.aba);
- else if(d.abrir){usa(completa(oss.find(x=>x.id===d.abrir)));rapida=false;vai('ficha')}
+ else if(d.vercli){if(vista==='ficha'&&!await trava())return;cliId=d.vercli;vai('cliente')}
+ else if(d.edcli){if(vista==='ficha'&&!await salva())return;editaCli(cliDe(d.edcli),vista==='ficha'?'os':'')}
+ else if(d.pega){const c=cliDe(d.pega);if(dlg.open&&dlg.dataset.modo==='junta'){if(certeza(b,`Toque de novo para juntar ${c.nome}`))await juntaCli(d.pega)}else{if(dlg.open)dlg.close();poeCli(c)}}
+ else if(d.usaap)usaAp(d.usaap);
+ else if(d.abrir){if(dlg.open)dlg.close();if(vista==='ficha'&&!await salva())return;usa(completa(oss.find(x=>x.id===d.abrir)));rapida=false;vai('ficha')}
  else if(d.f){filtro=d.f;busca='';lista()}
  else if(d.ck){const c=atual.check[d.ck]??={};c[d.q]===d.e?delete c[d.q]:c[d.q]=d.e;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(c[d.q]===x.dataset.e)));mudou()}
  else if(d.resto){for(const i of atual.itens)(atual.check[i]??={})[d.resto]??='nt';refaz();mudou()}
@@ -400,7 +408,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.volta){const o=oss.find(x=>x.id===d.volta);if(vivas().some(x=>x.num===o.num))return diz(`Já existe outra ordem ${n4(o.num)}. Troque o número dela antes.`);delete o.apagada;await grava('os',o);config()}
  else C[b.id]?.(b)});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
- if(t.id==='busca'){busca=t.value.trim();linhas()}
+ if(t.id==='busca-c'){buscaC=t.value.trim();pintaC()}
+ else if(t.id==='q-cli')pintaEsc(t.value.trim())
+ else if(t.id==='mesmo'){atual.mesmo=t.checked;mudou()}
+ else if(t.id==='busca'){busca=t.value.trim();linhas()}
  else if(t.id==='f-tec'){tecF=t.value;linhas()}
  else if(d.od!=null){atual.orc[d.od].d=t.value;mudou()}
  else if(d.ov!=null){atual.orc[d.ov].v=cent(t.value);somaOrc();mudou()}
@@ -414,10 +425,10 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   else{const m=d.t==='ck'?12:8;x[tipoEd][d.t]=[...new Set(v)].slice(0,m);if(v.length>m){salvaCfg().then(()=>diz(`Salvo só até ${m} linhas, o que cabe na folha`));return}}salvaCfg()}
  else if(d.g){atual[d.g][d.i]=t.checked;if(d.g==='veio'&&t.checked){for(const e2 of document.querySelectorAll('[data-g=veio]'))if((d.i==='nenhum')!==(e2.dataset.i==='nenhum')){e2.checked=false;atual.veio[e2.dataset.i]=false}if(d.i==='nenhum'&&atual.acOutro){atual.acOutro='';$('#c-acOutro').value=''}}mudou()}
  else if(d.p==='tipo')pedeTipo(t.value);
- else if(d.p){atual[d.p]=t.value;
+ else if(d.p){atual[d.p]=t.value;if(['nome','fone'].includes(d.p))pintaCliente();if(d.p==='cob')pintaOrc();
   if(d.p==='num')atual.numAuto=false;if(d.p==='tecnico')loc.set('tec',t.value);if(d.p==='acOutro'&&t.value.trim()&&atual.veio.nenhum){atual.veio.nenhum=false;$('[data-i=nenhum]').checked=false}
   if(d.p==='status'){if(t.value==='Pronto')atual.prontoEm??=Date.now();if(FIM.includes(t.value)){atual.senha='';if(!atual.saida)atual.saida=hoje();refaz()}}mudou()}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.id==='c-fone'&&atual){t.value=atual.fone=mostraFone(t.value);mudou()}if(['c-fone','c-nome'].includes(t.id)&&atual)pintaCliente();if((t.dataset.ov!=null||t.id==='o-desc')&&atual){const v=t.id==='o-desc'?atual.desc:atual.orc[t.dataset.ov].v;t.value=v?reais(v):''}
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='c-fone'&&atual){t.value=atual.fone=mostraFone(t.value);mudou()}if(t.id==='c-retorno'&&atual){const n=parseInt(t.value,10),x=vivas().find(o=>o.num===n&&o.id!==atual.id);if(x){Object.assign(atual,{retId:x.id,retorno:n4(n),cob:COBRE[0]});refaz();mudou();if(x.cli&&atual.cli&&x.cli!==atual.cli)avisa(`Atenção: a ordem ${n4(n)} é de ${x.nome}`)}else if(n)avisa(`Não existe a ordem ${n4(n)}`)}if((t.dataset.ov!=null||t.id==='o-desc')&&atual){const v=t.id==='o-desc'?atual.desc:atual.orc[t.dataset.ov].v;t.value=v?reais(v):''}
  if(t.id==='rest'&&t.files.length)restaura([...t.files]);
  else if(t.dataset.foto){const q=t.dataset.foto,os=atual.id,l=[...t.files];t.value='';if(!temAlgo(atual)){scrollTo(0,0);return diz('Preencha o nome do cliente antes das fotos')}if(!await salva())return;
   try{for(const a of l){const data=await reduz(a);await grava('foto',{id:uid(),os,quando:q,criado:Date.now(),data});if(atual?.id===os&&!atual.mini){atual.mini=await encolhe(data,150,.7);await salva()}}diz('Foto salva');agendaPasta()}catch(x){diz('Foto não salva: '+x.message)}pintaFotos()}});
@@ -427,12 +438,13 @@ addEventListener('online',()=>sincroniza());addEventListener('offline',()=>avisa
 setInterval(()=>{if(!document.hidden)sincroniza()},3e4);
 
 /* ===== Início ===== */
-async function carrega(){oss=(await todos('os')).map(completa);cfg={...structuredClone(PADRAO),...await um('cfg','config')};movs=(await todos('cfg')).filter(m=>m.id.startsWith('cx-'))}
+async function carrega(){oss=(await todos('os')).map(completa);cfg={...structuredClone(PADRAO),...await um('cfg','config')};const reg=await todos('cfg');movs=reg.filter(m=>m.id.startsWith('cx-'));clis=reg.filter(m=>m.id.startsWith('cl-'))}
+aposSync=migraClientes;
 aoMudarEstado=t=>{const e=$('#nuvem');e.textContent=t;e.dataset.e=t==='Sincronizado'?'ok':/Sincronizando|a enviar/.test(t)&&!/Sem/.test(t)?'indo':'ruim'};
-aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!document.activeElement?.matches?.('input,textarea')){usa(completa(o));refaz()}}else if(vista==='caixa'&&!dlg.open)caixa();
+aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!document.activeElement?.matches?.('input,textarea')){usa(completa(o));refaz()}}else if(['caixa','clientes','cliente'].includes(vista)&&!dlg.open&&!document.activeElement?.matches?.('input'))mostra();
  if(vista==='ficha'&&atual?.numAuto&&!dlg.open&&vivas().some(x=>x.id!==atual.id&&x.num===+atual.num)){if(temAlgo(atual))salva();else{atual.num=prox();$('#numt').textContent=n4(atual.num)}}agendaPasta()};
 (async()=>{try{idb=await abreBanco()}catch{app.innerHTML='<p class="note bad">Este navegador não deixou gravar dados. Saia da aba anônima e abra no Chrome, Edge ou Safari.</p>';return}
- navigator.storage?.persist?.().catch(()=>{});await carrega();for(const m of await todos('misc'))if(m.id.startsWith('mini-'))minis.set(m.id.slice(5),m.m);history.replaceState({v:'lista',n:0},'');mostra();avisaEstado();if(podeEntrar()&&!quem()&&cfg.tecnicos.length)perguntaQuem();
+ navigator.storage?.persist?.().catch(()=>{});await carrega();for(const m of await todos('misc'))if(m.id.startsWith('mini-'))minis.set(m.id.slice(5),m.m);history.replaceState({v:'lista',n:0},'');mostra();avisaEstado();if(!loc.get('conta')&&loc.get('local'))migraClientes();if(podeEntrar()&&!quem()&&cfg.tecnicos.length)perguntaQuem();
  if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha)return;if(vista==='lista'&&!dlg.open&&!busca)location.reload();else $('#recarrega').hidden=false});navigator.serviceWorker.register('sw.js').then(g=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)g.update().catch(()=>{})})).catch(()=>{})}
  sb.auth.onAuthStateChange((ev,s)=>{sessao=s;setTimeout(()=>s?sincroniza():avisaEstado(),0)});
  addEventListener('pointerup',()=>setTimeout(autoBaixa,1500),{once:true});agendaPasta(8000)})();

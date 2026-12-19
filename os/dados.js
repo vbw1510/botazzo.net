@@ -25,7 +25,7 @@ async function grava(tipo,rec){
 
 /* ---------- Sincronização ---------- */
 let sessao=null,rodando=false,denovo=false,tSync=null;
-let aoMudarEstado=()=>{},aoReceber=async()=>{};
+let aposSync=async()=>{},aoMudarEstado=()=>{},aoReceber=async()=>{};
 const agendaSync=(ms=2500)=>{clearTimeout(tSync);tSync=setTimeout(sincroniza,ms);avisaEstado()};
 async function avisaEstado(erro){
  const n=(await todos('fila')).length;
@@ -67,7 +67,7 @@ async function sincroniza(){
   loc.set('cursor',max);
   if(novos.length){loc.set('mudou',Date.now());await aoReceber(novos)}
  }catch(e){console.warn('sync',e);erro=explica(e)}
- rodando=false;avisaEstado(erro);
+ rodando=false;avisaEstado(erro);if(!erro)await aposSync().catch(e=>console.warn('clientes',e));
  if(denovo){denovo=false;agendaSync(500)}}
 
 /* Fotos: baixa da nuvem só quando precisa e guarda no aparelho */
