@@ -30,8 +30,9 @@ Faça cópia dos seus dados antes do conserto: alguns reparos podem exigir apaga
 Retire o aparelho em até {prazo} dias após o aviso. Depois disso, a loja poderá notificar você e tomar as medidas legais para dar destino ao aparelho e cobrar o que for devido.`};
 
 /* ===== Estado e utilidades ===== */
+const VERSAO='4';
 const $=q=>document.querySelector(q),app=$('#app'),dlg=$('#dlg');
-let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null;
+let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',tecF='';
 const hoje=()=>{const d=new Date;return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -43,29 +44,55 @@ function completa(o){o=structuredClone(o);o.tipo=ANTIGOS[o.tipo]||o.tipo;for(con
  const t=TIPOS.find(t=>t.n===o.tipo)||acha(o.tipo);o.itens??=[...t.ck];o.acs??=[...t.ac];return o}
 const prazo=()=>parseInt(cfg.prazo,10)||120;
 const vencida=o=>o.status==='Pronto'&&o.prontoEm&&(Date.now()-o.prontoEm)/864e5>prazo();
-const casa=(o,f)=>f==='todas'||(f==='abertas'?!FIM.includes(o.status):f==='vencidas'?vencida(o):o.status===f);
-const ROT={abertas:'Em aberto',todas:'Todas',vencidas:'Prazo de retirada vencido'};
+const casa=(o,f)=>f==='todas'||(f==='abertas'?!FIM.includes(o.status):f==='vencidas'?vencida(o):f==='incompletas'?incompleta(o):f==='fechadas'?fechada(o):o.status===f);
+const fechada=o=>FIM.includes(o.status),incompleta=o=>!fechada(o)&&faltaObr(o).length>0;
+const ROT={abertas:'Em aberto',todas:'Todas',incompletas:'Incompletas',fechadas:'Fechadas',Pronto:'Prontas para retirar',vencidas:'Prazo de retirada vencido'};
 const diz=t=>{const e=$('#saved');if(e)e.textContent=t};
+let tAviso;const avisa=t=>{const e=$('#aviso');e.textContent=t;e.hidden=false;clearTimeout(tAviso);tAviso=setTimeout(()=>e.hidden=true,5000)};
+/* ===== Conferência dos dados ===== */
+const soNum=v=>String(v||'').replace(/\D/g,'');
+const foneDe=v=>{let n=soNum(v).replace(/^0+/,'');if(n.length>11&&n.startsWith('55'))n=n.slice(2);return n};
+const foneOk=v=>/^[1-9][1-9]\d{8,9}$/.test(foneDe(v));
+const mostraFone=v=>{const n=foneDe(v);return foneOk(v)?`(${n.slice(0,2)}) ${n.slice(2,-4)}-${n.slice(-4)}`:String(v||'').trim()};
+const cpfOk=v=>{const n=soNum(v);if(n.length!==11)return true;if(/^(\d)\1+$/.test(n))return false;const dv=q=>{let t=0;for(let i=0;i<q;i++)t+=n[i]*(q+1-i);return t*10%11%10};return dv(9)===+n[9]&&dv(10)===+n[10]};
+const imeiOk=v=>{const n=soNum(v);if(n.length!==15||/[a-z]/i.test(v))return true;let t=0;for(let i=0;i<15;i++){let x=+n[i];if(i%2)x=x*2>9?x*2-9:x*2;t+=x}return t%10===0};
+const faltaObr=o=>[String(o.nome||'').trim().length<2&&['nome','nome do cliente'],!foneOk(o.fone)&&['fone',String(o.fone||'').trim()?'telefone com DDD (o número parece incompleto)':'telefone com DDD']].filter(Boolean);
+const faltaOpc=o=>[['doc','CPF ou RG'],['end','endereço'],['marca','marca'],['modelo','modelo'],['cor','cor'],['serie','número de série ou IMEI'],['defeito','problema relatado'],['tecnico','técnico']].filter(([c])=>!String(o[c]||'').trim()).map(x=>x[1]).concat(o.acOutro||Object.values(o.veio).some(Boolean)?[]:['o que veio junto']);
+const suspeitas=o=>[!cpfOk(o.doc)&&'o CPF parece ter um número errado',!imeiOk(o.serie)&&'o IMEI parece ter um número errado',o.saida&&o.data&&o.saida<o.data&&'a data de saída é antes da entrada'].filter(Boolean);
+const abre=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
 
 /* ===== Lista ===== */
-const passa=o=>{if(!busca)return casa(o,filtro);
- const t=norm([n4(o.num),o.nome,o.fone,o.tipo,nomeAp(o),o.serie,o.defeito,o.tecnico].join(' ')),d=busca.replace(/\D/g,'');
- return norm(busca).split(/\s+/).every(p=>t.includes(p))||(d.length>3&&String(o.fone||'').replace(/\D/g,'').includes(d))};
-function linhas(){const l=vivas().filter(passa).sort((a,b)=>b.num-a.num);
- $('#linhas').innerHTML=l.slice(0,300).map(o=>`<button class="os" data-abrir="${esc(o.id)}"><b>${esc(n4(o.num))}</b><span><b>${esc(o.nome||'Sem nome')}</b><small>${esc(o.fone)}</small></span><span><b>${esc([o.tipo,nomeAp(o)].filter(Boolean).join(' '))}</b><small>${esc(o.defeito)}</small></span><span class="st ${vencida(o)?'venc':esc(o.status)}">${esc(vencida(o)?'Prazo vencido':o.status)}${o.tecnico?`<small>Técnico: ${esc(o.tecnico)}</small>`:''}</span><small>${esc(br(o.data))}</small></button>`).join('')+(l.length>300?`<p>Mostrando as 300 mais recentes de ${l.length}. Use a busca para achar as outras.</p>`:'')||'<p style="padding:20px 8px">Nenhuma ordem encontrada aqui.</p>'}
-function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.forEach(o=>cont[o.num]=(cont[o.num]||0)+1);const rep=Object.keys(cont).filter(n=>cont[n]>1);
- app.innerHTML=`<div class="top"><h1>Ordens de serviço</h1><span id="saved" role="status"></span><button class="pri" id="rapida">Coleta rápida</button><button id="nova">Ordem completa</button></div>
+const textoDe=o=>norm([n4(o.num),o.num,o.nome,o.fone,o.doc,o.end,o.tipo,nomeAp(o),o.serie,o.defeito,o.estado,o.acOutro,...o.acs.filter(i=>o.veio[i]),...Object.keys(o.sinais).filter(i=>o.sinais[i]),o.servico,o.notas,o.tecnico,o.status,br(o.data),br(o.saida),o.valor].join(' '));
+const passa=o=>{if(tecF&&o.tecnico!==tecF)return false;if(!busca)return casa(o,filtro);
+ const t=textoDe(o),d=soNum(busca),so=d.length>3&&!/[a-z]/i.test(busca);
+ return norm(busca).split(/\s+/).every(p=>t.includes(p))||(so&&[foneDe(o.fone),soNum(o.doc),soNum(o.serie)].some(n=>n.includes(d)))};
+const DES={cel:'<rect x="15" y="6" width="18" height="36" rx="3"/><path d="M22 37h4"/>',note:'<rect x="10" y="11" width="28" height="19" rx="2"/><path d="M5 36h38"/>',tela:'<rect x="5" y="9" width="38" height="24" rx="2"/><path d="M17 40h14M24 33v7"/>',micro:'<rect x="5" y="11" width="38" height="26" rx="2"/><rect x="10" y="16" width="20" height="16"/><path d="M36 18v1M36 24v1M36 30v1"/>',pc:'<rect x="14" y="6" width="20" height="36" rx="2"/><path d="M19 13h10M19 18h10M24 34v1"/>',outro:'<rect x="11" y="11" width="26" height="26" rx="2"/><path d="M18 18h12v12H18zM17 5v6M24 5v6M31 5v6M17 37v6M24 37v6M31 37v6"/>'};
+const icone=t=>{const n=norm(t);return `<svg viewBox="0 0 48 48" aria-hidden="true">${DES[/celular|tablet/.test(n)?'cel':/note/.test(n)?'note':/tv|monitor/.test(n)?'tela':/micro/.test(n)?'micro':/comput/.test(n)?'pc':'outro']}</svg>`};
+const minis=new Map,miniDe=o=>o.mini||minis.get(o.id);
+const figura=o=>{const m=miniDe(o);return /^data:image\/jpeg/.test(m||'')?`<img src="${esc(m)}" alt="">`:icone(o.tipo)};
+function cartao(o){const inc=incompleta(o),v=vencida(o),st=inc?'Incompleta':v?'Prazo vencido':o.status;
+ return `<button class="os" data-abrir="${esc(o.id)}"><span class="fig" data-fig="${esc(o.id)}">${figura(o)}</span><span class="meio"><b>${esc(o.nome||'Sem nome')}</b><span>${esc([o.tipo,nomeAp(o)].filter(Boolean).join(' '))}</span><small>${esc(inc?'Falta '+faltaObr(o).map(x=>x[0]==='fone'?'telefone':'nome').join(' e '):o.defeito||mostraFone(o.fone))}</small></span><span class="fimc"><b>${esc(n4(o.num))}</b><span class="st ${inc||v?'venc':fechada(o)?'fec':o.status==='Pronto'?'Pronto':''}">${esc(st)}</span><small>${esc([br(o.data).slice(0,5),o.tecnico].filter(Boolean).join(', '))}</small></span></button>`}
+function linhas(){const l=vivas().filter(passa).sort((a,b)=>(busca?0:incompleta(b)-incompleta(a))||b.num-a.num),ver=l.slice(0,200);
+ $('#linhas').innerHTML=(busca?`<p class="qtd">${l.length} encontrada(s) em todas as ordens, abertas e fechadas</p>`:'')+ver.map(cartao).join('')+(l.length>200?`<p class="qtd">Mostrando as 200 mais recentes de ${l.length}. Use a busca para achar as outras.</p>`:'')||'<p class="qtd">Nenhuma ordem aqui.</p>';buscaMinis(ver)}
+/* Miniatura das ordens antigas, feita uma vez e guardada no aparelho */
+let fazendoMini=false;async function buscaMinis(l){if(fazendoMini)return;fazendoMini=true;try{const fs=await todos('fotos');
+ for(const o of l){if(miniDe(o))continue;let f=fs.filter(x=>x.os===o.id&&!x.apagada).sort((a,b)=>(a.quando!=='entrada')-(b.quando!=='entrada')||a.criado-b.criado)[0];if(!f)continue;f=await comImagem(f);if(!/^data:image\//.test(f.data||''))continue;
+  const m=await encolhe(f.data,150,.7);minis.set(o.id,m);await por('misc',{id:'mini-'+o.id,m});const e=document.querySelector(`[data-fig="${CSS.escape(o.id)}"]`);if(e)e.innerHTML=figura(o)}}catch(e){console.warn('mini',e)}fazendoMini=false}
+function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.forEach(o=>cont[o.num]=(cont[o.num]||0)+1);const rep=Object.keys(cont).filter(n=>cont[n]>1),tecs=[...new Set([...cfg.tecnicos,...v.map(o=>o.tecnico)].filter(Boolean))];
+ const fs=['abertas',...(c('incompletas')?['incompletas']:[]),...(c('vencidas')?['vencidas']:[]),'Pronto','fechadas','todas',...STATUS.filter(x=>x!=='Pronto'&&!FIM.includes(x)&&c(x))];if(!fs.includes(filtro))filtro='abertas';
+ app.innerHTML=`<div class="top"><h1>Ordens de serviço</h1><span id="saved" role="status"></span><button class="pri nova" id="nova">Nova ordem</button></div>
  ${rep.length?`<p class="note bad">Número repetido: ${esc(rep.map(n4).join(', '))}. Abra uma delas e troque o número.</p>`:''}<div id="avisoPasta"></div>
- ${v.length?`<input id="busca" type="search" aria-label="Buscar" placeholder="Buscar por nome, telefone, aparelho ou número" value="${esc(busca)}">
- <div class="chips">${['abertas','vencidas',...STATUS,'todas'].filter(f=>['abertas','todas',filtro].includes(f)||c(f)).map(f=>`<button data-f="${f}" aria-pressed="${f===filtro}">${ROT[f]||f} (${c(f)})</button>`).join('')}</div><div class="list" id="linhas"></div>`
- :`<div class="empty"><h2>Nenhuma ordem cadastrada</h2><p>Na rua, use a coleta rápida: dados, fotos, assinatura na tela e envio do PDF para o cliente.</p></div>`}`;
+ ${v.length?`<div class="proc"><input id="busca" type="search" aria-label="Buscar" placeholder="Nome, telefone, CPF, aparelho, IMEI, número..." value="${esc(busca)}">${tecs.length>1?`<select id="f-tec" aria-label="Filtrar por técnico"><option value="">Todos os técnicos</option>${tecs.map(x=>`<option ${x===tecF?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>
+ <div class="chips rola">${fs.map(f=>`<button data-f="${f}" aria-pressed="${f===filtro}">${ROT[f]||f} <i>${c(f)}</i></button>`).join('')}</div><div class="list" id="linhas"></div>`
+ :`<div class="empty"><h2>Nenhuma ordem cadastrada</h2><p>Toque em "Nova ordem" para registrar os dados, as fotos e a assinatura do cliente.</p></div>`}`;
  if(v.length)linhas();avisoPasta()}
 
 /* ===== Ficha ===== */
 const E=()=>!!atual.assEntrada,S=()=>!!atual.assSaida;
 const TRAVA_E=['num','data','nome','doc','end','tipo','marca','modelo','cor','serie','defeito','acOutro','estado'],TRAVA_S=['servico','valor','garantia','saida'];
 const dis=p=>(TRAVA_E.includes(p)&&E())||(TRAVA_S.includes(p)&&S())?'disabled':'';
-const campo=(l,p,cls='',x='')=>`<label class="${cls}"><span>${l}</span><input id="c-${p}" data-p="${p}" value="${esc(atual[p])}" ${x} ${dis(p)}></label>`;
+const OBR=['nome','fone'];
+const campo=(l,p,cls='',x='')=>`<label class="${cls}"><span>${l}${OBR.includes(p)?' <em>obrigatório</em>':''}</span><input id="c-${p}" data-p="${p}" value="${esc(atual[p])}" ${x} ${dis(p)}></label>`;
 const area=(l,p)=>`<label class="w12"><span>${l}</span><textarea id="c-${p}" data-p="${p}" ${dis(p)}>${esc(atual[p])}</textarea></label>`;
 const sel=(l,p,ops,cls='w3')=>`<label class="${cls}"><span>${l}</span><select id="c-${p}" data-p="${p}" ${dis(p)}>${ops.map(s=>`<option ${s===atual[p]?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;
 const seg=(i,q,rot)=>`<td data-l="${rot}"><span class="seg" role="group" aria-label="${esc(i)}, ${rot}">${Object.entries(NOMES).map(([k,t])=>`<button type="button" class="${k}" data-ck="${esc(i)}" data-q="${q}" data-e="${k}" aria-pressed="${atual.check[i]?.[q]===k}" ${(q==='e'?E():S())?'disabled':''}>${t}</button>`).join('')}</span></td>`;
@@ -75,10 +102,13 @@ const blocoAss=(k,rot)=>{const a=atual[k];return `<div class="ass">${a?`<div><im
 function alertas(o){const a=[];
  for(const i of o.itens){const c=o.check[i];if(c?.e==='ok'&&c?.s==='def')a.push(`"${i}" entrou OK e está saindo com defeito`)}
  if(FIM.includes(o.status))for(const i of o.acs)if(o.veio[i]&&!o.voltou[i])a.push(`"${i}" não foi marcado como devolvido`);return a}
-function pintaAlertas(){const a=alertas(atual),e=$('#alertas');if(e){e.hidden=!a.length;e.textContent='Confira antes de entregar: '+a.join('; ')+'.'}}
+function pintaAlertas(){const a=[...alertas(atual),...suspeitas(atual)],e=$('#alertas'),l=$('#lembrete');if(e){e.hidden=!a.length;e.textContent='Confira: '+a.join('; ')+'.'}
+ if(l){const f=faltaOpc(atual);l.hidden=!f.length||E();l.textContent='Ainda em branco: '+f.join(', ')+'.'}
+ for(const [p,ok] of [['nome',String(atual.nome||'').trim().length>1],['fone',foneOk(atual.fone)]]){const c=$('#c-'+p);if(c)c.closest('label').classList.toggle('falta1',!ok)}}
 function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.tecnico||''])],tipos=[...new Set([...cfg.tipos.map(t=>t.n),o.tipo])];
- app.innerHTML=`<div class="top"><h1>${R?'Coleta rápida':'Ordem'} ${esc(n4(o.num))}</h1><span id="saved" role="status"></span><button data-v="lista">Voltar</button></div>
- <p class="note bad" id="alertas" hidden></p>${E()?'<p class="note">Entrada assinada pelo cliente. Para proteger a assinatura, os dados da entrada ficaram travados.</p>':''}
+ app.innerHTML=`<div class="top"><h1>${R?'Nova ordem':'Ordem'} <span id="numt">${esc(n4(o.num))}</span></h1><span id="saved" role="status"></span></div>
+ <p class="note bad" id="alertas" hidden></p><p class="note" id="lembrete" hidden></p>
+ ${R?'':`<section class="fase"><div><small>Situação</small><b>${esc(o.status)}</b></div>${fechada(o)?'<button id="reabrir">Reabrir ordem</button>':'<button class="pri" id="entregar">Entregar e fechar</button>'}</section>`}${E()?'<p class="note">Entrada assinada pelo cliente. Para proteger a assinatura, os dados da entrada ficaram travados.</p>':''}
  ${R?'':`<section><div class="g">${campo('Número','num','w3 m6','type="number" min="1" inputmode="numeric"')}${campo('Data de entrada','data','w3 m6','type="date"')}${sel('Situação','status',STATUS)}<div class="w3" style="align-self:end"><button id="zap" style="width:100%">Avisar no WhatsApp</button></div></div>${o.avisos?.length?`<p style="margin-bottom:0">Avisos abertos no WhatsApp: ${esc(o.avisos.map(quando).join('; '))}</p>`:''}</section>`}
  <section><div class="g"><label class="w12"><span>Técnico responsável por este aparelho</span><select id="c-tecnico" data-p="tecnico">${tecs.map(x=>`<option value="${esc(x)}" ${x===(o.tecnico||'')?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></div></section>
  <section><h2>Cliente</h2><div class="g">${campo('Nome','nome','w8','autocomplete="off"')}${campo('Telefone com DDD','fone','','type="tel" autocomplete="off"')}${campo('Endereço','end','w8','autocomplete="off"')}${campo('CPF ou RG','doc','','autocomplete="off"')}</div></section>
@@ -94,8 +124,8 @@ function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.t
  <h2 style="margin-top:18px">Devolvido ao cliente</h2><div class="row">${o.acs.map(i=>tick('voltou',i)).join('')}</div><h2 style="margin-top:12px">Fotos da saída</h2>${upFoto('saída',S())}<div class="fotos" data-fotos="saída"></div>
  <div class="g" style="margin-top:14px">${area('Anotações internas (não saem no PDF nem na impressão)','notas')}</div></section>`}
  <section><h2>Assinatura</h2>${blocoAss('assEntrada','Cliente na entrada')}${R?'':blocoAss('assSaida','Cliente na retirada')}</section>
- ${R?'<button id="completa">Abrir a ordem completa</button>':'<button class="danger" id="apagar">Mover para a lixeira</button>'}
- <div class="barra"><button class="pri" id="enviar">Enviar ordem ao cliente</button>${R?'':'<button id="garantia">Termo de garantia</button>'}<button id="imp">Imprimir</button></div>`;
+ ${R?'<button id="completa">Ver todos os campos (número, situação, serviço e valor)</button>':''}
+ <div class="barra"><button class="pri" id="salvar">Salvar e fechar</button><button id="enviar" class="zap">WhatsApp</button><button id="mais">Mais</button></div>`;
  pintaAlertas();pintaFotos()}
 async function pintaFotos(){const id=atual?.id;if(!id)return;const l=await fotosDe(id);if(atual?.id!==id)return;
  document.querySelectorAll('[data-fotos]').forEach(e=>{const q=e.dataset.fotos,tr=q==='entrada'?E():S();
@@ -103,12 +133,12 @@ async function pintaFotos(){const id=atual?.id;if(!id)return;const l=await fotos
 const temAlgo=o=>o.nome||o.marca||o.fone||o.defeito||oss.some(x=>x.id===o.id);
 async function salva(){clearTimeout(timer);timer=null;const o=atual;if(!o||!temAlgo(o))return true;
  const n=parseInt(o.num,10);if(!(n>0)){diz('Não salvo: informe o número');return false}
- if(vivas().some(x=>x.id!==o.id&&x.num===n)){diz(`Não salvo: já existe a ordem ${n4(n)}`);return false}
- try{const c=structuredClone(o);c.num=n;await grava('os',c);o.alterado=c.alterado;const i=oss.findIndex(x=>x.id===c.id);i<0?oss.push(c):oss[i]=c;diz('Salvo');agendaPasta();return true}
+ if(vivas().some(x=>x.id!==o.id&&x.num===n)){if(o.numAuto&&!o.assEntrada){o.num=prox();const t=$('#numt'),c=$('#c-num');if(t)t.textContent=n4(o.num);if(c)c.value=o.num;return salva()}diz(`Não salvo: já existe a ordem ${n4(n)}`);return false}
+ try{const c=structuredClone(o);c.num=n;c.fone=mostraFone(c.fone);await grava('os',c);o.alterado=c.alterado;const i=oss.findIndex(x=>x.id===c.id);i<0?oss.push(c):oss[i]=c;diz('Salvo');agendaPasta();return true}
  catch(e){diz('Não foi possível salvar: '+(e?.message||'erro no navegador'));return false}}
 const mudou=()=>{diz('Salvando…');clearTimeout(timer);timer=setTimeout(salva,400);pintaAlertas()};
 const refaz=()=>{const y=scrollY;ficha();scrollTo(0,y)};
-function nova(r){const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],pago:'Pendente',garantia:90,check:{},veio:{},voltou:{},sinais:{}};rapida=r;vista='ficha';mostra();scrollTo(0,0)}
+function nova(){const r=true;sincroniza();const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={numAuto:true,tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],pago:'Pendente',garantia:90,check:{},veio:{},voltou:{},sinais:{}};rapida=r;vai('ficha')}
 
 /* ===== Assinatura na tela ===== */
 /* Trocar o tipo mantém o que existe nos dois checklists */
@@ -116,11 +146,11 @@ function trocaTipo(n){const x=acha(n),a=atual,fica=(g,l)=>Object.fromEntries(Obj
  Object.assign(a,{tipo:n,itens:[...x.ck],acs:[...x.ac],check:fica('check',x.ck),veio:fica('veio',x.ac),voltou:fica('voltou',x.ac)});if(a.semTeste)for(const i of a.itens)(a.check[i]??={}).e??='nt';refaz();mudou()}
 function pedeTipo(n){const x=acha(n),a=atual,some=[...Object.keys(a.veio).filter(i=>a.veio[i]&&i!=='nenhum'&&!x.ac.includes(i)),...Object.keys(a.check).filter(i=>(a.check[i].s||(a.check[i].e&&!(a.semTeste&&a.check[i].e==='nt')))&&!x.ck.includes(i))];
  if(!some.length)return trocaTipo(n);$('#c-tipo').value=a.tipo;dlg.innerHTML=`<h2>Trocar para ${esc(n)}?</h2><p>Estes itens marcados não existem nesse tipo e vão sair: ${esc(some.join(', '))}.</p><div class="row"><button class="pri" data-troca="${esc(n)}">Trocar</button><button data-fecha>Cancelar</button></div>`;dlg.showModal()}
-function assinar(k){const ent=k==='assEntrada',vz=[['fone','telefone'],['doc','CPF/RG'],['end','endereço'],['marca','marca'],['modelo','modelo'],['cor','cor'],['serie','série/IMEI'],['defeito','problema relatado'],['tecnico','técnico']].filter(([c])=>!atual[c]).map(x=>x[1]),nt=ent&&atual.semTeste?' O aparelho foi recebido sem testar.':'';
+function assinar(k){const ent=k==='assEntrada',vz=faltaOpc(atual),nt=ent&&atual.semTeste?' O aparelho foi recebido sem testar.':'';
  dlg.innerHTML=`<h2>${ent?'Assinatura na entrada':'Assinatura na retirada'}</h2>${ent?`${vz.length?`<p class="falta">Ainda em branco: ${esc(vz.join(', '))}. Depois de assinar, os dados travam.</p>`:''}<p><b>Condições do serviço</b></p><ol class="cond" tabindex="0">${termos(cfg).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}<p>${esc(ent?DECL.entrada+nt:DECL.saida)}</p>
  <label><span>Nome de quem assina</span><input id="a-nome" value="${esc(atual.nome)}" autocomplete="off"></label><p style="margin:12px 0 6px">Assine com o dedo no quadro:</p><canvas id="quadro"></canvas>
  <div class="row" style="margin-top:12px"><button class="pri" id="a-ok" data-k="${k}">Confirmar assinatura</button><button id="a-limpa">Limpar</button><button data-fecha>Cancelar</button></div><p id="a-msg" role="status" style="margin:10px 0 0"></p>`;
- dlg.showModal();const c=$('#quadro'),x=c.getContext('2d'),r=devicePixelRatio||1;c.width=c.clientWidth*r;c.height=c.clientHeight*r;
+ if(!dlg.open)dlg.showModal();const c=$('#quadro'),x=c.getContext('2d'),r=devicePixelRatio||1;c.width=c.clientWidth*r;c.height=c.clientHeight*r;
  const est=()=>{x.setTransform(r,0,0,r,0,0);x.lineWidth=2.6;x.lineCap=x.lineJoin='round';x.strokeStyle='#000'};est();c.tracos=0;let p=null;
  const pos=e=>{const b=c.getBoundingClientRect();return [e.clientX-b.left-c.clientLeft,e.clientY-b.top-c.clientTop]};
  c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);p=pos(e)};
@@ -131,35 +161,58 @@ function recorta(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.he
  const w=e-a+1,h=f-b+1,k=Math.min(1,600/w),s=document.createElement('canvas');s.width=Math.max(1,w*k);s.height=Math.max(1,h*k);s.getContext('2d').drawImage(c,a,b,w,h,0,0,s.width,s.height);return s.toDataURL('image/png')}
 
 /* ===== PDF, WhatsApp e impressão ===== */
-const foneZap=o=>{let n=String(o.fone||'').replace(/\D/g,'');return n.length<10?'':n.length<12?'55'+n:n};
+const foneZap=o=>foneOk(o.fone)?'55'+foneDe(o.fone):'';
 const abreZap=(o,m)=>window.open(`https://wa.me/${foneZap(o)}?text=${encodeURIComponent(m)}`,'_blank','noopener');
 const ola=o=>`Olá${o.nome?', '+o.nome.split(' ')[0]:''}! Aqui é da ${cfg.nome}`;
 function baixa(blob,nome){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
-async function preparaEnvio(gar){if(!await salva())return scrollTo(0,0);
- const o=completa(atual),falta=gar?faltaGarantia(o):[];if(falta.length){dlg.innerHTML=`<h2>Falta preencher</h2><p>Para gerar o termo de garantia, preencha: ${esc(falta.join(', '))}.</p><button data-fecha>Fechar</button>`;return dlg.showModal()}
- const b=gar?pdfGarantia(cfg,o):pdfOS(cfg,o,await fotosDe(o.id));pdfPronto=new File([b],gar?nomeGarantia(o):nomePdf(o),{type:'application/pdf'});const pode=navigator.canShare?.({files:[pdfPronto]});
- dlg.innerHTML=`<h2>${gar?'Termo de garantia':'Ordem'} ${esc(n4(o.num))} em PDF</h2><p>${gar?`Garantia de ${esc(o.garantia)} dias, válida até ${esc(br(somaDias(o.saida,parseInt(o.garantia,10))))}.`:o.assEntrada?'Com a assinatura do cliente, as fotos e as condições.':'Atenção: o cliente ainda não assinou a entrada.'} A senha do aparelho e suas anotações não vão no arquivo.</p>
- <div class="row">${pode?'<button class="pri" id="p-share">Compartilhar (escolha o WhatsApp)</button>':''}<button id="p-baixa" class="${pode?'':'pri'}">Baixar PDF</button>${!pode&&foneZap(o)?'<button id="p-zap">Abrir conversa no WhatsApp</button>':''}<button data-fecha>Fechar</button></div>${pode?'':'<p style="margin:12px 0 0">Neste navegador, baixe o PDF e anexe na conversa.</p>'}`;dlg.showModal()}
+async function preparaEnvio(gar){
+ if(!foneOk(atual.fone))return abre(`<h2>Para qual número?</h2><p>Digite o WhatsApp do cliente com DDD. Não precisa salvar o contato no celular, e o número já fica na ordem.</p><label><span>WhatsApp com DDD</span><input id="z-fone" type="tel" inputmode="tel" autocomplete="off" value="${esc(atual.fone)}" placeholder="(13) 99999-9999"></label><p id="a-msg" role="status" class="falta"></p><div class="row"><button class="pri" id="z-ok" data-gar="${gar?1:''}">Continuar</button><button data-fecha>Cancelar</button></div>`);
+ if(!await trava())return;const o=completa(atual),falta=gar?faltaGarantia(o):[];
+ if(falta.length)return abre(`<h2>Falta preencher</h2><p>Para gerar o termo de garantia, preencha: ${esc(falta.join(', '))}.</p><button data-fecha>Fechar</button>`);
+ const b=gar?pdfGarantia(cfg,o):pdfOS(cfg,o,await fotosDe(o.id));pdfPronto=new File([b],gar?nomeGarantia(o):nomePdf(o),{type:'application/pdf'});const pode=navigator.canShare?.({files:[pdfPronto]});atual.numAuto=false;
+ abre(`<h2>${gar?'Termo de garantia':'Ordem'} ${esc(n4(o.num))} no WhatsApp</h2>${!gar&&!o.assEntrada?'<p class="falta">O cliente ainda não assinou a entrada.</p>':''}
+ <ol class="passos"><li><b>Abra a conversa com ${esc(mostraFone(o.fone))}</b><p>Funciona mesmo sem o contato salvo. Envie a mensagem que já vai escrita.</p><button class="zap" id="p-zap" data-gar="${gar?1:''}">Abrir conversa</button></li>
+ <li><b>Volte aqui e mande o PDF</b><p>${pode?'Escolha o WhatsApp. A conversa que você acabou de abrir aparece entre as primeiras.':'Neste navegador, baixe o PDF e anexe na conversa.'}</p>${pode?'<button class="pri" id="p-share">Enviar PDF</button> ':''}<button id="p-baixa" class="${pode?'':'pri'}">Baixar PDF</button></li></ol><button data-fecha>Fechar</button>`)}
+/* Só segue com nome, telefone e número da ordem corretos */
+async function trava(){const f=faltaObr(atual);if(f.length){pedeObr(f);return false}if(!await salva()){const t=$('#saved')?.textContent;abre(`<h2>Ordem não salva</h2><p>${esc(t)}</p><button data-fecha>Corrigir</button>`);return false}return true}
+const pedeObr=(f,sair)=>abre(`<h2>Falta o obrigatório</h2><p>Preencha: ${esc(f.map(x=>x[1]).join(' e '))}.</p><div class="row"><button class="pri" data-ir="${f[0][0]}">Preencher agora</button>${sair?'<button id="rascunho">Deixar incompleta e sair</button>':''}</div>`);
+async function fechaFicha(){if(!temAlgo(atual))return vai('lista');const f=faltaObr(atual);if(f.length)return pedeObr(f,true);if(!await trava())return;
+ const op=E()?[]:faltaOpc(atual),su=suspeitas(atual);if(!op.length&&!su.length){avisa(`Ordem ${n4(atual.num)} salva`);return vai('lista')}
+ abre(`<h2>Salvo. Quer completar?</h2>${su.length?`<p class="falta">Confira: ${esc(su.join('; '))}.</p>`:''}${op.length?`<p>Ainda em branco: ${esc(op.join(', '))}.</p>`:''}<div class="row"><button class="pri" data-fecha>Completar agora</button><button id="rascunho">Está certo, sair</button></div>`)}
+/* Entrega: reúne num lugar só o que precisa para fechar */
+async function entrega(){if(!await trava())return;const o=atual,veio=o.acs.filter(i=>o.veio[i]);
+ abre(`<h2>Entregar e fechar a ordem ${esc(n4(o.num))}</h2><div class="g"><label class="w12"><span>Resultado</span><select id="e-status">${FIM.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="w12"><span>Serviço feito e peças trocadas</span><textarea id="e-servico" style="min-height:64px" ${S()?'disabled':''}>${esc(o.servico)}</textarea></label>
+ <label class="w6 m6"><span>Valor (R$)</span><input id="e-valor" inputmode="decimal" value="${esc(o.valor)}" ${S()?'disabled':''}></label><label class="w6 m6"><span>Garantia (dias)</span><input id="e-garantia" type="number" min="0" inputmode="numeric" value="${esc(o.garantia)}" ${S()?'disabled':''}></label><label class="w12"><span>Pagamento</span><select id="e-pago">${['Pendente','Pago em dinheiro','Pago no Pix','Pago no cartão'].map(x=>`<option ${x===o.pago?'selected':''}>${x}</option>`).join('')}</select></label></div>
+ ${veio.length||o.acOutro?`<p style="margin:14px 0 0"><b>Devolva ao cliente:</b>${o.acOutro?' '+esc(o.acOutro):''}</p><div class="row">${veio.map(i=>`<label class="tick"><input type="checkbox" class="e-volta" value="${esc(i)}" ${o.voltou[i]?'checked':''} ${S()?'disabled':''}>${esc(i)}</label>`).join('')}</div>`:''}
+ <p id="a-msg" role="status" class="falta"></p><div class="row">${S()?'<button class="pri" id="e-fim">Fechar ordem</button>':'<button class="pri" id="e-ass">Cliente assinar e fechar</button><button id="e-fim">Fechar sem assinatura</button>'}<button data-fecha>Cancelar</button></div>`)}
+function fechaEntrega(b){const o=atual,st=$('#e-status').value,sv=$('#e-servico').value.trim(),nao=[...document.querySelectorAll('.e-volta')].filter(x=>!x.checked).map(x=>x.value);
+ const pend=[st==='Entregue'&&!sv&&'o serviço feito está em branco',nao.length&&`falta devolver: ${nao.join(', ')}`,$('#e-pago').value==='Pendente'&&soNum($('#e-valor').value)>0&&'o pagamento está pendente'].filter(Boolean),chave=b.id+pend.join();
+ if(pend.length&&dlg.dataset.ok!==chave){dlg.dataset.ok=chave;$('#a-msg').textContent=`Atenção: ${pend.join('; ')}. Toque de novo para continuar assim mesmo.`;return false}delete dlg.dataset.ok;
+ if(!S()){Object.assign(o,{servico:sv,valor:$('#e-valor').value.trim(),garantia:$('#e-garantia').value});o.saida||=hoje();document.querySelectorAll('.e-volta').forEach(x=>o.voltou[x.value]=x.checked)}o.pago=$('#e-pago').value;Object.assign(o,{status:st,senha:''});return true}
+function pronta(){abre(`<h2>Ordem ${esc(n4(atual.num))} fechada</h2><p>Ela saiu de "Em aberto" e fica em "Fechadas". Você acha pela busca quando precisar.</p><div class="row">${faltaGarantia(atual).length||atual.status!=='Entregue'?'':'<button class="pri" id="garantia">Enviar termo de garantia</button>'}<button id="enviar">Enviar ordem</button><button id="rascunho">Voltar às ordens</button></div>`)}
 async function imprime(h){$('#print').innerHTML=h;await Promise.all([...document.querySelectorAll('#print img')].map(i=>i.decode().catch(()=>{})));window.print()}
-function branco(){app.innerHTML=`<div class="top"><h1>Imprimir em branco</h1></div><section><div class="g">
+function branco(){app.innerHTML=`<div class="top"><h1>Folhas em branco</h1></div><section><div class="g">
  <label><span>Modelo do checklist</span><select id="b-tipo">${cfg.tipos.map(t=>`<option>${esc(t.n)}</option>`).join('')}</select></label>
  <label><span>Quantidade de folhas</span><input id="b-qtd" type="number" min="1" max="100" value="10"></label><label><span>Começar do número</span><input id="b-num" type="number" min="1" value="${prox()}"></label></div>
  <label class="tick" style="margin:12px 0"><input type="checkbox" id="b-sem">Imprimir sem número (escrevo à mão)</label><div><button class="pri" id="b-go">Imprimir</button></div></section>
  <p>Cada folha A4 traz as duas vias do mesmo número. Os números impressos ficam reservados: ao passar a folha para cá, digite o número dela na ordem completa.</p>`}
 
 /* ===== Ajustes ===== */
+const ABAS=[['tec','Técnicos','Cadastrar e remover quem atende'],['tipos','Tipos e checklist','Aparelhos, itens e acessórios'],['empresa','Empresa e condições','Contatos, prazo e textos dos PDFs'],['backup','Backup','Pasta, cópias e restauração'],['branco','Folhas em branco','Imprimir para preencher à mão'],['lixeira','Lixeira','Ordens apagadas'],['conta','Conta','Entrar, sair e versão']];
 async function config(){const c=(l,k,x='w6',a='')=>`<label class="${x}"><span>${l}</span><input id="k-${k}" data-k="${k}" value="${esc(cfg[k])}" ${a}></label>`,lix=oss.filter(o=>o.apagada);tipoEd=Math.min(tipoEd,cfg.tipos.length-1);const t=cfg.tipos[tipoEd];
- app.innerHTML=`<div class="top"><h1>Ajustes</h1><span id="saved" role="status"></span></div>
- <section><h2>Técnicos</h2>${cfg.tecnicos.map(x=>`<div class="ass"><p><b>${esc(x)}</b></p><button data-tecx="${esc(x)}">Remover</button></div>`).join('')||'<p>Nenhum técnico cadastrado.</p>'}<div class="row" style="margin-top:12px"><input id="tec-novo" aria-label="Nome do novo técnico" placeholder="Nome do novo técnico" autocomplete="off" style="flex:1 1 200px;width:auto"><button class="pri" id="tec-add">Cadastrar técnico</button></div></section>
- <section><h2>Tipos de aparelho e checklist</h2><p>Mudanças valem para as próximas ordens. As antigas continuam como foram assinadas.</p><div class="chips">${cfg.tipos.map((x,i)=>`<button data-te="${i}" aria-pressed="${i===tipoEd}">${esc(x.n)}</button>`).join('')}<button id="t-novo">+ Novo tipo</button></div>
+ if(!ABAS.some(x=>x[0]===aba)){app.innerHTML=`<div class="top"><h1>Ajustes</h1></div><div class="menu">${ABAS.map(([k,n,d])=>`<button data-aba="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;return}
+ if(aba==='branco')return branco();
+ const P={tec:()=>`<section><h2>Técnicos</h2>${cfg.tecnicos.map(x=>`<div class="ass"><p><b>${esc(x)}</b></p><button data-tecx="${esc(x)}">Remover</button></div>`).join('')||'<p>Nenhum técnico cadastrado.</p>'}<div class="row" style="margin-top:12px"><input id="tec-novo" aria-label="Nome do novo técnico" placeholder="Nome do novo técnico" autocomplete="off" style="flex:1 1 200px;width:auto"><button class="pri" id="tec-add">Cadastrar técnico</button></div></section>`,
+ tipos:()=>`<section><h2>Tipos de aparelho e checklist</h2><p>Mudanças valem para as próximas ordens. As antigas continuam como foram assinadas.</p><div class="chips">${cfg.tipos.map((x,i)=>`<button data-te="${i}" aria-pressed="${i===tipoEd}">${esc(x.n)}</button>`).join('')}<button id="t-novo">+ Novo tipo</button></div>
  <div class="g"><label class="w12"><span>Nome do tipo</span><input id="t-n" data-t="n" value="${esc(t.n)}"></label><label class="w6"><span>Itens do checklist, um por linha (até 12)</span><textarea id="t-ck" data-t="ck" style="min-height:270px">${esc(t.ck.join('\n'))}</textarea></label><label class="w6"><span>Acessórios, um por linha (até 8)</span><textarea id="t-ac" data-t="ac" style="min-height:270px">${esc(t.ac.join('\n'))}</textarea></label></div>
- <div class="row" style="margin-top:12px">${tipoEd?'<button id="t-sobe">Mover para o começo</button>':''}${cfg.tipos.length>1?'<button class="danger" id="t-apaga">Apagar este tipo</button>':''}</div></section>
- <section><h2>Prazo, empresa e condições</h2><div class="g">${c('Prazo para retirar o aparelho (dias)','prazo','w12','type="number" min="1" inputmode="numeric"')}${c('Nome','nome')}${c('Descrição','ramo')}${c('Telefone / WhatsApp','fone')}${c('E-mail','email')}${c('Endereço','end')}${c('Site','site')}
- <label class="w12"><span>Condições, uma por linha. Onde estiver {prazo}, entra o número de dias acima</span><textarea id="k-termos" data-k="termos" style="min-height:280px">${esc(cfg.termos)}</textarea></label><label class="w12"><span>Condições do termo de garantia, uma por linha. {dias} e {fone} são preenchidos sozinhos</span><textarea id="k-tgarantia" data-k="tgarantia" style="min-height:280px">${esc(cfg.tgarantia)}</textarea></label></div></section>
- <section><h2>Backup</h2><div id="pasta"></div><div class="g"><label class="w6"><span>Baixar sozinho uma cópia das ordens (sem fotos)</span><select id="b-dias">${[[1,'Todo dia'],[7,'Toda semana'],[30,'Todo mês'],[0,'Desligado']].map(([v,r])=>`<option value="${v}" ${v===loc.get('dias',7)?'selected':''}>${r}</option>`).join('')}</select></label><div class="w6" style="align-self:end"><button id="bkp">Baixar backup completo, com fotos</button></div></div>
- <label style="display:block;margin-top:16px"><span>Restaurar (arquivo de backup, ou ordens.json junto com as fotos da pasta). Nunca troca uma ordem mais nova por uma antiga</span><input type="file" id="rest" accept=".json,.jpg" multiple></label></section>
- <section><h2>Lixeira</h2>${lix.length?lix.map(o=>`<div class="ass"><p><b>${esc(n4(o.num))}</b> ${esc(o.nome||'Sem nome')}</p><button data-volta="${esc(o.id)}">Restaurar</button></div>`).join(''):'<p>Vazia. Ordens apagadas ficam aqui e podem voltar.</p>'}</section>
- <section><h2>Conta</h2><p>${loc.get('conta')?'Entrou como '+esc(loc.get('conta'))+'.':'Usando só neste aparelho, sem cópia na nuvem.'}</p>${loc.get('conta')?'<button id="sair">Sair e limpar este aparelho</button>':'<button class="pri" id="entrar">Entrar na conta</button>'}</section>`;pintaPasta()}
+ <div class="row" style="margin-top:12px">${tipoEd?'<button id="t-sobe">Mover para o começo</button>':''}${cfg.tipos.length>1?'<button class="danger" id="t-apaga">Apagar este tipo</button>':''}</div></section>`,
+ empresa:()=>`<section><h2>Prazo, empresa e condições</h2><div class="g">${c('Prazo para retirar o aparelho (dias)','prazo','w12','type="number" min="1" inputmode="numeric"')}${c('Nome','nome')}${c('Descrição','ramo')}${c('Telefone / WhatsApp','fone')}${c('E-mail','email')}${c('Endereço','end')}${c('Site','site')}
+ <label class="w12"><span>Condições, uma por linha. Onde estiver {prazo}, entra o número de dias acima</span><textarea id="k-termos" data-k="termos" style="min-height:280px">${esc(cfg.termos)}</textarea></label><label class="w12"><span>Condições do termo de garantia, uma por linha. {dias} e {fone} são preenchidos sozinhos</span><textarea id="k-tgarantia" data-k="tgarantia" style="min-height:280px">${esc(cfg.tgarantia)}</textarea></label></div></section>`,
+ backup:()=>`<section><h2>Backup</h2><div id="pasta"></div><div class="g"><label class="w6"><span>Baixar sozinho uma cópia das ordens (sem fotos)</span><select id="b-dias">${[[1,'Todo dia'],[7,'Toda semana'],[30,'Todo mês'],[0,'Desligado']].map(([v,r])=>`<option value="${v}" ${v===loc.get('dias',7)?'selected':''}>${r}</option>`).join('')}</select></label><div class="w6" style="align-self:end"><button id="bkp">Baixar backup completo, com fotos</button></div></div>
+ <label style="display:block;margin-top:16px"><span>Restaurar (arquivo de backup, ou ordens.json junto com as fotos da pasta). Nunca troca uma ordem mais nova por uma antiga</span><input type="file" id="rest" accept=".json,.jpg" multiple></label></section>`,
+ lixeira:()=>`<section><h2>Lixeira</h2>${lix.length?lix.map(o=>`<div class="ass"><p><b>${esc(n4(o.num))}</b> ${esc(o.nome||'Sem nome')}</p><button data-volta="${esc(o.id)}">Restaurar</button></div>`).join(''):'<p>Vazia. Ordens apagadas ficam aqui e podem voltar.</p>'}</section>`,
+ conta:()=>`<section><h2>Conta</h2><p>${loc.get('conta')?'Entrou como '+esc(loc.get('conta'))+'.':'Usando só neste aparelho, sem cópia na nuvem.'}</p><p>Versão ${VERSAO}.</p>${loc.get('conta')?'<button id="sair">Sair e limpar este aparelho</button>':'<button class="pri" id="entrar">Entrar na conta</button>'}</section>`};
+ app.innerHTML=`<div class="top"><h1>${ABAS.find(x=>x[0]===aba)[1]}</h1><span id="saved" role="status"></span></div>${P[aba]()}`;pintaPasta()}
 const salvaCfg=async()=>{try{await grava('config',cfg);diz('Salvo');agendaPasta()}catch{diz('Não foi possível salvar')}};
 
 /* ===== Backup ===== */
@@ -191,6 +244,7 @@ async function restaura(arqs){try{const j=arqs.find(a=>/\.json$/i.test(a.name));
   const f={criado:parseInt(x.id.slice(0,8),36)||0,...x,...l};delete f.enviado;if(jpg.has(x.id))f.data=await urlDe(new Blob([jpg.get(x.id)],{type:'image/jpeg'}));if(f.data&&!/^data:image\/jpeg/.test(f.data))continue;await grava('foto',f)}
  const reserva=Math.max(cfg.next||1,d.cfg?.next||1);if(d.cfg&&!cfg.alterado&&d.v===2)cfg={...cfg,...d.cfg};cfg.next=reserva;await grava('config',cfg);
  await carrega();await config();diz(`${n} ordens restauradas${pulo?`, ${pulo} já estavam atualizadas`:''}`)}catch(e){diz('Não restaurado: '+e.message)}}
+const encolhe=(src,max,q)=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};i.onerror=()=>no(Error('imagem não reconhecida'));i.src=src});
 const reduz=arq=>new Promise((ok,no)=>{const u=URL.createObjectURL(arq),i=new Image;i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};i.onerror=()=>{URL.revokeObjectURL(u);no(Error('imagem não reconhecida'))};i.src=u});
 
 /* ===== Login ===== */
@@ -198,25 +252,38 @@ function login(){app.innerHTML=`<div id="login"><h1>Entrar</h1><p>Área de uso i
 document.addEventListener('submit',async e=>{if(e.target.id!=='f-login')return;e.preventDefault();diz('Entrando…');
  const {data,error}=await sb.auth.signInWithPassword({email:$('#l-email').value.trim(),password:$('#l-senha').value});
  if(error)return diz(/invalid/i.test(error.message)?'E-mail ou senha incorretos.':'Não foi possível entrar: '+error.message);
- sessao=data.session;loc.set('conta',data.user.email);loc.set('cursor',null);vista='lista';mostra();sincroniza()});
+ sessao=data.session;loc.set('conta',data.user.email);loc.set('cursor',null);vai('lista');sincroniza()});
 
 /* ===== Navegação e eventos ===== */
-function mostra(){if(!loc.get('conta')&&!loc.get('local'))vista='login';$('#nav').hidden=$('#nuvem').hidden=vista==='login';({lista,ficha,branco,config,login})[vista]();
- document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===vista?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+const podeEntrar=()=>loc.get('conta')||loc.get('local');
+function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,config,login})[vista]()}
+/* O botão Voltar do celular anda por estas telas e só sai do sistema na lista */
+const tela=()=>({v:vista,aba:vista==='config'?aba:'',id:vista==='ficha'?atual?.id:'',r:rapida});
+function vai(v,a=''){if(v==='lista'){if(history.state?.v&&history.state.v!=='lista')return history.go(-(history.state.n||1));vista='lista';atual=null;return mostra()}
+ vista=v;aba=a;history.pushState({...tela(),n:(history.state?.n||0)+1},'');mostra();scrollTo(0,0)}
+addEventListener('popstate',async e=>{const st=e.state||{v:'lista'};if(dlg.open)dlg.close();
+ if(vista==='ficha'&&atual){const o=atual;if(!await salva()){history.pushState({...tela(),n:(st.n||0)+1},'');return abre(`<h2>Ordem não salva</h2><p>${esc($('#saved')?.textContent)}</p><button data-fecha>Corrigir</button>`)}
+  if(temAlgo(o)){const f=faltaObr(o);if(f.length)avisa(`Ordem ${n4(o.num)} guardada como incompleta: falta ${f.map(x=>x[0]==='fone'?'telefone':'nome').join(' e ')}`);else if(st.v!=='ficha')avisa(`Ordem ${n4(o.num)} salva`)}}
+ const o=st.v==='ficha'&&oss.find(x=>x.id===st.id&&!x.apagada);atual=o?completa(o):null;vista=st.v==='ficha'&&!o?'lista':st.v||'lista';aba=st.aba||'';rapida=!!(o&&st.r);mostra();scrollTo(0,0)});
 const certeza=(b,t)=>{if(b.dataset.certeza)return true;b.dataset.certeza=1;b.textContent=t;return false};
 const C={
- rapida:()=>nova(true),nova:()=>nova(false),completa:()=>{rapida=false;ficha();scrollTo(0,0)},
+ nova,salvar:fechaFicha,rascunho(){dlg.close();vai('lista')},voltar:()=>vista==='ficha'?fechaFicha():history.state?.n?history.back():vai('lista'),ajustes:()=>{if(vista==='ficha')return fechaFicha();if(vista!=='config')vai('config')},
+ mais(){abre(`<h2>Ordem ${esc(n4(atual.num))}</h2><div class="menu"><button id="imp"><b>Imprimir as duas vias</b></button><button id="garantia"><b>Termo de garantia</b></button>${rapida?'':'<button id="zap"><b>Avisar a situação no WhatsApp</b></button>'}<button id="apagar" class="danger"><b>Mover para a lixeira</b></button></div><button data-fecha>Fechar</button>`)},
+ entregar:entrega,async 'e-fim'(b){if(!fechaEntrega(b))return;refaz();if(await salva())pronta()},async 'e-ass'(b){if(!fechaEntrega(b))return;const st=atual.status;refaz();if(await salva())assinar('assSaida')},
+ reabrir(b){if(!certeza(b,'Toque de novo para reabrir'))return;atual.status='Em análise';refaz();mudou()},
+ async 'z-ok'(b){const v=$('#z-fone').value;if(!foneOk(v))return $('#a-msg').textContent='Número incompleto. Digite o DDD e o número.';atual.fone=mostraFone(v);refaz();dlg.close();await preparaEnvio(!!b.dataset.gar)},recarrega:()=>location.reload(),
+ completa:()=>{rapida=false;ficha();scrollTo(0,0)},
  semteste(){atual.semTeste=!atual.semTeste;for(const i of atual.itens){const c=atual.check[i]??={};if(atual.semTeste)c.e??='nt';else if(c.e==='nt')delete c.e}refaz();mudou()},
  enviar:()=>preparaEnvio(false),garantia:()=>preparaEnvio(true),
- async imp(){if(await salva()){const o=completa(atual);imprime(folha(cfg,o,{n:o.tipo,ck:o.itens,ac:o.acs},o.num))}else scrollTo(0,0)},
- async zap(){const o=atual;if(!foneZap(o))return diz('Preencha o telefone com DDD');const ap=[o.tipo,nomeAp(o)].filter(Boolean).join(' ');
+ async imp(){dlg.close();if(await trava()){atual.numAuto=false;const o=completa(atual);imprime(folha(cfg,o,{n:o.tipo,ck:o.itens,ac:o.acs},o.num))}},
+ async zap(){if(!await trava())return;dlg.close();const o=atual;const ap=[o.tipo,nomeAp(o)].filter(Boolean).join(' ');
   abreZap(o,`${ola(o)}, ${o.status==='Pronto'?`seu aparelho (${ap}), ordem ${n4(o.num)}, está pronto para retirada${o.valor?`. Valor: R$ ${o.valor}`:''}. O prazo para retirar é de ${prazo()} dias após o aviso.`:`sobre a ordem ${n4(o.num)} (${ap}): situação atual é "${o.status}".`}`);(o.avisos??=[]).push(Date.now());refaz();mudou()},
- async apagar(b){if(!certeza(b,'Clique de novo para mover à lixeira'))return;clearTimeout(timer);const i=oss.findIndex(x=>x.id===atual.id);if(i>=0){oss[i]={...oss[i],apagada:true};await grava('os',oss[i])}atual=null;vista='lista';mostra()},
+ async apagar(b){if(!certeza(b,'Clique de novo para mover à lixeira'))return;clearTimeout(timer);const i=oss.findIndex(x=>x.id===atual.id);if(i>=0){oss[i]={...oss[i],apagada:true};await grava('os',oss[i])}atual=null;dlg.close();vai('lista')},
  async 'a-ok'(b){const c=$('#quadro'),n=$('#a-nome').value.trim();if(!n)return $('#a-msg').textContent='Escreva o nome de quem assina.';if(c.tracos<40)return $('#a-msg').textContent='Assine dentro do quadro.';
-  const k=b.dataset.k;atual[k]={img:recorta(c),nome:n,em:Date.now(),...(k==='assEntrada'?{cond:termos(cfg)}:{})};if(k==='assSaida'&&!atual.saida)atual.saida=hoje();dlg.close();refaz();await salva()},
+  const k=b.dataset.k;atual[k]={img:recorta(c),nome:n,em:Date.now(),...(k==='assEntrada'?{cond:termos(cfg)}:{})};atual.numAuto=false;if(k==='assSaida'&&!atual.saida)atual.saida=hoje();dlg.close();refaz();await salva();if(k==='assSaida'&&fechada(atual))pronta()},
  'a-limpa':()=>$('#quadro').limpa(),
  async 'p-share'(){try{await navigator.share({files:[pdfPronto],title:pdfPronto.name});dlg.close()}catch(e){if(e.name!=='AbortError')baixa(pdfPronto,pdfPronto.name)}},
- 'p-baixa':()=>baixa(pdfPronto,pdfPronto.name),'p-zap':()=>abreZap(atual,`${ola(atual)}, segue a sua ordem de serviço ${n4(atual.num)}.`),
+ 'p-baixa':()=>baixa(pdfPronto,pdfPronto.name),'p-zap':b=>abreZap(atual,`${ola(atual)}, segue ${b.dataset.gar?'o termo de garantia da':'a'} sua ordem de serviço ${n4(atual.num)}.`),
  async 'b-go'(){const sem=$('#b-sem').checked,qt=Math.min(100,Math.max(1,parseInt($('#b-qtd').value,10)||1)),ini=Math.max(1,parseInt($('#b-num').value,10)||1),t=acha($('#b-tipo').value);if(!sem){cfg.next=Math.max(prox(),ini+qt);await salvaCfg();$('#b-num').value=cfg.next}await imprime(Array.from({length:qt},(_,i)=>folha(cfg,null,t,sem?0:ini+i)).join(''))},
  'tec-add'(){const n=$('#tec-novo').value.trim();if(!n)return diz('Escreva o nome do técnico');if(cfg.tecnicos.some(x=>norm(x)===norm(n)))return diz('Esse técnico já está cadastrado');cfg.tecnicos=[...cfg.tecnicos,n];config();salvaCfg()},
  't-novo'(){cfg.tipos=[...cfg.tipos,{n:'Novo tipo',ck:['Liga'],ac:['Cabo']}];tipoEd=cfg.tipos.length-1;config();salvaCfg()},
@@ -225,26 +292,29 @@ const C={
  async bkp(){diz('Preparando…');baixa(await pacote(true),`backup-completo-os-${hoje()}.json`);loc.set('backup',Date.now());diz('Backup baixado')},
  async 'pasta-nova'(){try{const h=await showDirectoryPicker({id:'os-backup',mode:'readwrite'});await por('misc',{id:'pasta',h});await tirar('misc','feitos');loc.set('pastaOk',null);loc.set('pastaErro',null);pintaPasta();salvaPasta()}catch(e){if(e.name!=='AbortError')diz('Pasta não escolhida: '+e.message)}},
  async 'pasta-ok'(){if(await permPasta(true)){salvaPasta();mostra()}},
- entrar(){vista='login';mostra()},local(){loc.set('local',true);vista='lista';mostra()},
- async sair(b){const n=(await todos('fila')).length;if(!certeza(b,n?`${n} item(ns) ainda não foram para a nuvem e vão se perder. Sair mesmo assim?`:'Clique de novo para sair'))return;await sb.auth.signOut({scope:'local'});sessao=null;await limpaAparelho();await carrega();vista='login';mostra()},
- nuvem(){if(!sessao){vista='login';atual=null;mostra()}else sincroniza()}};
+ entrar(){vai('login')},local(){loc.set('local',true);vista='lista';mostra()},
+ async sair(b){const n=(await todos('fila')).length;if(!certeza(b,n?`${n} item(ns) ainda não foram para a nuvem e vão se perder. Sair mesmo assim?`:'Clique de novo para sair'))return;await sb.auth.signOut({scope:'local'});sessao=null;await limpaAparelho();await carrega();history.replaceState({v:'lista',n:0},'');vista='login';mostra()},
+ nuvem(){if(!sessao){if(vista==='ficha')return fechaFicha();vai('login')}else sincroniza()}};
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.v){if(vista==='ficha'&&!await salva())return scrollTo(0,0);atual=null;vista=d.v;mostra();scrollTo(0,0)}
+ if(d.v)vai(d.v);
  else if('fecha' in d)dlg.close();
- else if(d.abrir){atual=completa(oss.find(x=>x.id===d.abrir));rapida=false;vista='ficha';mostra();scrollTo(0,0)}
+ else if(d.ir){dlg.close();const c=$('#c-'+d.ir);c?.focus();c?.scrollIntoView({block:'center'})}
+ else if(d.aba)vai('config',d.aba);
+ else if(d.abrir){atual=completa(oss.find(x=>x.id===d.abrir));rapida=false;vai('ficha')}
  else if(d.f){filtro=d.f;busca='';lista()}
  else if(d.ck){const c=atual.check[d.ck]??={};c[d.q]===d.e?delete c[d.q]:c[d.q]=d.e;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(c[d.q]===x.dataset.e)));mudou()}
  else if(d.resto){for(const i of atual.itens)(atual.check[i]??={})[d.resto]??='nt';refaz();mudou()}
- else if(d.assina){if(!await salva())return scrollTo(0,0);if(d.assina==='assEntrada'&&!atual.acOutro&&!Object.values(atual.veio).some(Boolean)){dlg.innerHTML='<h2>Falta marcar os acessórios</h2><p>Antes de o cliente assinar, marque o que veio junto ou "Só o aparelho, sem acessório".</p><button data-fecha>Voltar e marcar</button>';return dlg.showModal()}assinar(d.assina)}
+ else if(d.assina){if(!await trava())return;if(d.assina==='assEntrada'&&!atual.acOutro&&!Object.values(atual.veio).some(Boolean)){abre('<h2>Falta marcar os acessórios</h2><p>Antes de o cliente assinar, marque o que veio junto ou "Só o aparelho, sem acessório".</p><button data-fecha>Voltar e marcar</button>');return}assinar(d.assina)}
  else if(d.troca!=null){dlg.close();trocaTipo(d.troca)}
  else if(d.tecx){if(certeza(b,'Clique de novo para remover')){cfg.tecnicos=cfg.tecnicos.filter(x=>x!==d.tecx);config();salvaCfg()}}
  else if(d.reabre){if(certeza(b,'Clique de novo: a assinatura atual será removida')){delete atual[d.reabre];refaz();mudou()}}
- else if(d.xfoto){if(certeza(b,'Remover mesmo?')){const f=await um('fotos',d.xfoto);await grava('foto',{...f,apagada:true});pintaFotos()}}
+ else if(d.xfoto){if(certeza(b,'Remover mesmo?')){const f=await um('fotos',d.xfoto);await grava('foto',{...f,apagada:true});const r1=(await fotosDe(atual.id)).find(x=>x.data);atual.mini=r1?await encolhe(r1.data,150,.7):undefined;minis.delete(atual.id);await tirar('misc','mini-'+atual.id);await salva();pintaFotos()}}
  else if(d.te){tipoEd=+d.te;config()}
  else if(d.volta){const o=oss.find(x=>x.id===d.volta);if(vivas().some(x=>x.num===o.num))return diz(`Já existe outra ordem ${n4(o.num)}. Troque o número dela antes.`);delete o.apagada;await grava('os',o);config()}
  else C[b.id]?.(b)});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(t.id==='busca'){busca=t.value.trim();linhas()}
+ else if(t.id==='f-tec'){tecF=t.value;linhas()}
  else if(t.id==='b-dias')loc.set('dias',+t.value);
  else if(d.k){cfg[d.k]=t.value;salvaCfg()}
  else if(d.t){const x=cfg.tipos=structuredClone(cfg.tipos),v=t.value.split('\n').map(s=>s.trim()).filter(Boolean);if(d.t==='n'){if(!t.value.trim()||x.some((y,i)=>i!==tipoEd&&y.n===t.value.trim()))return diz('Use um nome que ainda não exista');x[tipoEd].n=t.value.trim();$(`[data-te="${tipoEd}"]`).textContent=t.value.trim()}
@@ -252,23 +322,24 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(d.g){atual[d.g][d.i]=t.checked;if(d.g==='veio'&&t.checked){for(const e2 of document.querySelectorAll('[data-g=veio]'))if((d.i==='nenhum')!==(e2.dataset.i==='nenhum')){e2.checked=false;atual.veio[e2.dataset.i]=false}if(d.i==='nenhum'&&atual.acOutro){atual.acOutro='';$('#c-acOutro').value=''}}mudou()}
  else if(d.p==='tipo')pedeTipo(t.value);
  else if(d.p){atual[d.p]=t.value;
-  if(d.p==='tecnico')loc.set('tec',t.value);if(d.p==='acOutro'&&t.value.trim()&&atual.veio.nenhum){atual.veio.nenhum=false;$('[data-i=nenhum]').checked=false}
+  if(d.p==='num')atual.numAuto=false;if(d.p==='tecnico')loc.set('tec',t.value);if(d.p==='acOutro'&&t.value.trim()&&atual.veio.nenhum){atual.veio.nenhum=false;$('[data-i=nenhum]').checked=false}
   if(d.p==='status'){if(t.value==='Pronto')atual.prontoEm??=Date.now();if(FIM.includes(t.value)){atual.senha='';if(!atual.saida)atual.saida=hoje();refaz()}}mudou()}});
-document.addEventListener('change',async e=>{const t=e.target;
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='c-fone'&&atual){t.value=atual.fone=mostraFone(t.value);mudou()}
  if(t.id==='rest'&&t.files.length)restaura([...t.files]);
  else if(t.dataset.foto){const q=t.dataset.foto,os=atual.id,l=[...t.files];t.value='';if(!temAlgo(atual)){scrollTo(0,0);return diz('Preencha o nome do cliente antes das fotos')}if(!await salva())return;
-  try{for(const a of l)await grava('foto',{id:uid(),os,quando:q,criado:Date.now(),data:await reduz(a)});diz('Foto salva');agendaPasta()}catch(x){diz('Foto não salva: '+x.message)}pintaFotos()}});
+  try{for(const a of l){const data=await reduz(a);await grava('foto',{id:uid(),os,quando:q,criado:Date.now(),data});if(atual?.id===os&&!atual.mini){atual.mini=await encolhe(data,150,.7);await salva()}}diz('Foto salva');agendaPasta()}catch(x){diz('Foto não salva: '+x.message)}pintaFotos()}});
 addEventListener('beforeunload',e=>{if(timer){salva();e.preventDefault()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(timer)salva()}else sincroniza()});
 addEventListener('online',()=>sincroniza());addEventListener('offline',()=>avisaEstado());
-setInterval(()=>{if(!document.hidden)sincroniza()},6e4);
+setInterval(()=>{if(!document.hidden)sincroniza()},3e4);
 
 /* ===== Início ===== */
 async function carrega(){oss=(await todos('os')).map(completa);cfg={...structuredClone(PADRAO),...await um('cfg','config')}}
-aoMudarEstado=t=>{$('#nuvem').textContent=t};
-aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!(document.activeElement?.dataset?.p)){atual=completa(o);refaz()}}agendaPasta()};
+aoMudarEstado=t=>{const e=$('#nuvem');e.textContent=t;e.dataset.e=t==='Sincronizado'?'ok':/Sincronizando|a enviar/.test(t)&&!/Sem/.test(t)?'indo':'ruim'};
+aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!(document.activeElement?.dataset?.p)){atual=completa(o);refaz()}}
+ if(vista==='ficha'&&atual?.numAuto&&!dlg.open&&vivas().some(x=>x.id!==atual.id&&x.num===+atual.num)){if(temAlgo(atual))salva();else{atual.num=prox();$('#numt').textContent=n4(atual.num)}}agendaPasta()};
 (async()=>{try{idb=await abreBanco()}catch{app.innerHTML='<p class="note bad">Este navegador não deixou gravar dados. Saia da aba anônima e abra no Chrome, Edge ou Safari.</p>';return}
- navigator.storage?.persist?.().catch(()=>{});await carrega();mostra();avisaEstado();
- if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ navigator.storage?.persist?.().catch(()=>{});await carrega();for(const m of await todos('misc'))if(m.id.startsWith('mini-'))minis.set(m.id.slice(5),m.m);history.replaceState({v:'lista',n:0},'');mostra();avisaEstado();
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha)return;if(vista==='lista'&&!dlg.open&&!busca)location.reload();else $('#recarrega').hidden=false});navigator.serviceWorker.register('sw.js').then(g=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)g.update().catch(()=>{})})).catch(()=>{})}
  sb.auth.onAuthStateChange((ev,s)=>{sessao=s;setTimeout(()=>s?sincroniza():avisaEstado(),0)});
  addEventListener('pointerup',()=>setTimeout(autoBaixa,1500),{once:true});agendaPasta(8000)})();
