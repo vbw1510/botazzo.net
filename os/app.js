@@ -22,17 +22,21 @@ Em serviços de sistema, não cobre vírus, aplicativos ou configurações insta
 Não cobre problema causado por abertura ou reparo feito por outra pessoa depois da entrega.
 Para usar a garantia, fale com a loja pelo WhatsApp {fone} e apresente este termo ou o número da ordem.
 Esta garantia não reduz os direitos previstos no Código de Defesa do Consumidor.`,
-termos:`O conserto só começa depois que o cliente aprovar o orçamento, que vale por 10 dias.
+taxa:'',termos:`O conserto só começa depois que o cliente aprovar o serviço e o valor. Todo orçamento vale por 10 dias.
+Se aparecer outro defeito ou o valor mudar, o cliente é avisado e só é feito o que ele aprovar de novo.
+Se o orçamento for recusado, é cobrada a taxa de análise de R$ {taxa}, informada antes da entrega do aparelho.
+Se o orçamento for recusado, o aparelho é devolvido como chegou.
+Peça usada, recondicionada ou fora da especificação do fabricante só é colocada com autorização do cliente.
 Garantia de 90 dias, a contar da entrega, sobre o serviço feito e as peças trocadas. Não cobre queda, líquido, mau uso ou defeito diferente do reparado.
-O estado do aparelho e os acessórios deixados são os marcados nesta ordem de serviço. Confira antes de assinar.
-Item "não testado" ou aparelho "recebido sem testar" não pôde ser verificado na entrada e será avaliado na análise técnica.
-Faça cópia dos seus dados antes do conserto: alguns reparos podem exigir apagar o aparelho.
-Retire o aparelho em até {prazo} dias após o aviso. Depois disso, a loja poderá notificar você e tomar as medidas legais para dar destino ao aparelho e cobrar o que for devido.`};
+O estado do aparelho e os acessórios deixados são os descritos nesta ordem. Item "não testado" não pôde ser verificado na entrada.
+Aparelho que molhou, caiu ou já foi aberto pode apresentar outros defeitos durante a análise. Se isso acontecer, o cliente é avisado.
+Faça cópia dos seus dados antes do conserto: alguns reparos podem exigir apagar o aparelho. Dados pessoais são usados só para este atendimento.
+O aparelho é entregue ao cliente ou a quem ele autorizar. Retire em até {prazo} dias após o aviso. Depois disso, a loja poderá notificar você e tomar as medidas legais para dar destino ao aparelho e cobrar o que for devido.`};
 
 /* ===== Estado e utilidades ===== */
-const VERSAO='4';
+const VERSAO='5';
 const $=q=>document.querySelector(q),app=$('#app'),dlg=$('#dlg');
-let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',tecF='';
+let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',tecF='',movs=[],cxP='hoje',sess=null;
 const hoje=()=>{const d=new Date;return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -41,12 +45,12 @@ const prox=()=>Math.max(cfg.next||1,...oss.map(o=>(o.num||0)+1));
 const acha=n=>cfg.tipos.find(t=>t.n===n)||cfg.tipos[0]||TIPOS[8];
 /* Cada ordem guarda a própria lista de itens: mudar o checklist depois não altera as antigas. */
 function completa(o){o=structuredClone(o);o.tipo=ANTIGOS[o.tipo]||o.tipo;for(const k of ['check','veio','voltou','sinais'])o[k]??={};
- const t=TIPOS.find(t=>t.n===o.tipo)||acha(o.tipo);o.itens??=[...t.ck];o.acs??=[...t.ac];return o}
+ const t=TIPOS.find(t=>t.n===o.tipo)||acha(o.tipo);o.itens??=[...t.ck];o.acs??=[...t.ac];return migraValor(o)}
 const prazo=()=>parseInt(cfg.prazo,10)||120;
 const vencida=o=>o.status==='Pronto'&&o.prontoEm&&(Date.now()-o.prontoEm)/864e5>prazo();
-const casa=(o,f)=>f==='todas'||(f==='abertas'?!FIM.includes(o.status):f==='vencidas'?vencida(o):f==='incompletas'?incompleta(o):f==='fechadas'?fechada(o):o.status===f);
+const casa=(o,f)=>f==='todas'||(f==='abertas'?!FIM.includes(o.status):f==='vencidas'?vencida(o):f==='incompletas'?incompleta(o):f==='fechadas'?fechada(o):f==='receber'?fechada(o)&&saldo(o)>0:o.status===f);
 const fechada=o=>FIM.includes(o.status),incompleta=o=>!fechada(o)&&faltaObr(o).length>0;
-const ROT={abertas:'Em aberto',todas:'Todas',incompletas:'Incompletas',fechadas:'Fechadas',Pronto:'Prontas para retirar',vencidas:'Prazo de retirada vencido'};
+const ROT={abertas:'Em aberto',todas:'Todas',incompletas:'Incompletas',receber:'A receber',fechadas:'Fechadas',Pronto:'Prontas para retirar',vencidas:'Prazo de retirada vencido'};
 const diz=t=>{const e=$('#saved');if(e)e.textContent=t};
 let tAviso;const avisa=t=>{const e=$('#aviso');e.textContent=t;e.hidden=false;clearTimeout(tAviso);tAviso=setTimeout(()=>e.hidden=true,5000)};
 /* ===== Conferência dos dados ===== */
@@ -62,7 +66,7 @@ const suspeitas=o=>[!cpfOk(o.doc)&&'o CPF parece ter um número errado',!imeiOk(
 const abre=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
 
 /* ===== Lista ===== */
-const textoDe=o=>norm([n4(o.num),o.num,o.nome,o.fone,o.doc,o.end,o.tipo,nomeAp(o),o.serie,o.defeito,o.estado,o.acOutro,...o.acs.filter(i=>o.veio[i]),...Object.keys(o.sinais).filter(i=>o.sinais[i]),o.servico,o.notas,o.tecnico,o.status,br(o.data),br(o.saida),o.valor].join(' '));
+const textoDe=o=>norm([n4(o.num),o.num,o.nome,o.fone,o.doc,o.end,o.tipo,nomeAp(o),o.serie,o.defeito,o.estado,o.acOutro,...o.acs.filter(i=>o.veio[i]),...Object.keys(o.sinais).filter(i=>o.sinais[i]),o.servico,o.laudo,...o.orc.map(i=>i.d),formasDe(o),situPg(o),o.notas,o.tecnico,o.status,br(o.data),br(o.saida),o.valor].join(' '));
 const passa=o=>{if(tecF&&o.tecnico!==tecF)return false;if(!busca)return casa(o,filtro);
  const t=textoDe(o),d=soNum(busca),so=d.length>3&&!/[a-z]/i.test(busca);
  return norm(busca).split(/\s+/).every(p=>t.includes(p))||(so&&[foneDe(o.fone),soNum(o.doc),soNum(o.serie)].some(n=>n.includes(d)))};
@@ -71,16 +75,17 @@ const icone=t=>{const n=norm(t);return `<svg viewBox="0 0 48 48" aria-hidden="tr
 const minis=new Map,miniDe=o=>o.mini||minis.get(o.id);
 const figura=o=>{const m=miniDe(o);return /^data:image\/jpeg/.test(m||'')?`<img src="${esc(m)}" alt="">`:icone(o.tipo)};
 function cartao(o){const inc=incompleta(o),v=vencida(o),st=inc?'Incompleta':v?'Prazo vencido':o.status;
- return `<button class="os" data-abrir="${esc(o.id)}"><span class="fig" data-fig="${esc(o.id)}">${figura(o)}</span><span class="meio"><b>${esc(o.nome||'Sem nome')}</b><span>${esc([o.tipo,nomeAp(o)].filter(Boolean).join(' '))}</span><small>${esc(inc?'Falta '+faltaObr(o).map(x=>x[0]==='fone'?'telefone':'nome').join(' e '):o.defeito||mostraFone(o.fone))}</small></span><span class="fimc"><b>${esc(n4(o.num))}</b><span class="st ${inc||v?'venc':fechada(o)?'fec':o.status==='Pronto'?'Pronto':''}">${esc(st)}</span><small>${esc([br(o.data).slice(0,5),o.tecnico].filter(Boolean).join(', '))}</small></span></button>`}
+ return `<button class="os" data-abrir="${esc(o.id)}"><span class="fig" data-fig="${esc(o.id)}">${figura(o)}</span><span class="meio"><b>${esc(o.nome||'Sem nome')}</b><span>${esc([o.tipo,nomeAp(o)].filter(Boolean).join(' '))}</span><small>${esc(inc?'Falta '+faltaObr(o).map(x=>x[0]==='fone'?'telefone':'nome').join(' e '):total(o)?`${rs(total(o))}, ${aprovado(o)||fechada(o)?situPg(o).toLowerCase():situOrc(o).toLowerCase()}`:o.defeito||mostraFone(o.fone))}</small></span><span class="fimc"><b>${esc(n4(o.num))}</b><span class="st ${inc||v?'venc':fechada(o)?'fec':o.status==='Pronto'?'Pronto':''}">${esc(st)}</span><small>${esc([br(o.data).slice(0,5),o.tecnico].filter(Boolean).join(', '))}</small></span></button>`}
 function linhas(){const l=vivas().filter(passa).sort((a,b)=>(busca?0:incompleta(b)-incompleta(a))||b.num-a.num),ver=l.slice(0,200);
  $('#linhas').innerHTML=(busca?`<p class="qtd">${l.length} encontrada(s) em todas as ordens, abertas e fechadas</p>`:'')+ver.map(cartao).join('')+(l.length>200?`<p class="qtd">Mostrando as 200 mais recentes de ${l.length}. Use a busca para achar as outras.</p>`:'')||'<p class="qtd">Nenhuma ordem aqui.</p>';buscaMinis(ver)}
 /* Miniatura das ordens antigas, feita uma vez e guardada no aparelho */
 let fazendoMini=false;async function buscaMinis(l){if(fazendoMini)return;fazendoMini=true;try{const fs=await todos('fotos');
  for(const o of l){if(miniDe(o))continue;let f=fs.filter(x=>x.os===o.id&&!x.apagada).sort((a,b)=>(a.quando!=='entrada')-(b.quando!=='entrada')||a.criado-b.criado)[0];if(!f)continue;f=await comImagem(f);if(!/^data:image\//.test(f.data||''))continue;
   const m=await encolhe(f.data,150,.7);minis.set(o.id,m);await por('misc',{id:'mini-'+o.id,m});const e=document.querySelector(`[data-fig="${CSS.escape(o.id)}"]`);if(e)e.innerHTML=figura(o)}}catch(e){console.warn('mini',e)}fazendoMini=false}
+const abas=v=>`<nav class="abas"><button data-v="lista" ${v==='lista'?'aria-current="page"':''}>Ordens</button><button data-v="caixa" ${v==='caixa'?'aria-current="page"':''}>Caixa</button></nav>`;
 function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.forEach(o=>cont[o.num]=(cont[o.num]||0)+1);const rep=Object.keys(cont).filter(n=>cont[n]>1),tecs=[...new Set([...cfg.tecnicos,...v.map(o=>o.tecnico)].filter(Boolean))];
- const fs=['abertas',...(c('incompletas')?['incompletas']:[]),...(c('vencidas')?['vencidas']:[]),'Pronto','fechadas','todas',...STATUS.filter(x=>x!=='Pronto'&&!FIM.includes(x)&&c(x))];if(!fs.includes(filtro))filtro='abertas';
- app.innerHTML=`<div class="top"><h1>Ordens de serviço</h1><span id="saved" role="status"></span><button class="pri nova" id="nova">Nova ordem</button></div>
+ const fs=['abertas',...(c('incompletas')?['incompletas']:[]),...(c('vencidas')?['vencidas']:[]),...(c('receber')?['receber']:[]),'Pronto','fechadas','todas',...STATUS.filter(x=>x!=='Pronto'&&!FIM.includes(x)&&c(x))];if(!fs.includes(filtro))filtro='abertas';
+ app.innerHTML=`${abas('lista')}<div class="top"><h1>Ordens de serviço</h1><span id="saved" role="status"></span><button class="pri nova" id="nova">Nova ordem</button></div>
  ${rep.length?`<p class="note bad">Número repetido: ${esc(rep.map(n4).join(', '))}. Abra uma delas e troque o número.</p>`:''}<div id="avisoPasta"></div>
  ${v.length?`<div class="proc"><input id="busca" type="search" aria-label="Buscar" placeholder="Nome, telefone, CPF, aparelho, IMEI, número..." value="${esc(busca)}">${tecs.length>1?`<select id="f-tec" aria-label="Filtrar por técnico"><option value="">Todos os técnicos</option>${tecs.map(x=>`<option ${x===tecF?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>
  <div class="chips rola">${fs.map(f=>`<button data-f="${f}" aria-pressed="${f===filtro}">${ROT[f]||f} <i>${c(f)}</i></button>`).join('')}</div><div class="list" id="linhas"></div>`
@@ -89,19 +94,21 @@ function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.fo
 
 /* ===== Ficha ===== */
 const E=()=>!!atual.assEntrada,S=()=>!!atual.assSaida;
-const TRAVA_E=['num','data','nome','doc','end','tipo','marca','modelo','cor','serie','defeito','acOutro','estado'],TRAVA_S=['servico','valor','garantia','saida'];
+const TRAVA_E=['num','data','nome','doc','end','tipo','marca','modelo','cor','serie','defeito','acOutro','estado','local','dados','retorno'],TRAVA_S=['servico','garantia','saida'];
 const dis=p=>(TRAVA_E.includes(p)&&E())||(TRAVA_S.includes(p)&&S())?'disabled':'';
 const OBR=['nome','fone'];
 const campo=(l,p,cls='',x='')=>`<label class="${cls}"><span>${l}${OBR.includes(p)?' <em>obrigatório</em>':''}</span><input id="c-${p}" data-p="${p}" value="${esc(atual[p])}" ${x} ${dis(p)}></label>`;
 const area=(l,p)=>`<label class="w12"><span>${l}</span><textarea id="c-${p}" data-p="${p}" ${dis(p)}>${esc(atual[p])}</textarea></label>`;
-const sel=(l,p,ops,cls='w3')=>`<label class="${cls}"><span>${l}</span><select id="c-${p}" data-p="${p}" ${dis(p)}>${ops.map(s=>`<option ${s===atual[p]?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;
+const sel=(l,p,ops,cls='w3')=>`<label class="${cls}"><span>${l}</span><select id="c-${p}" data-p="${p}" ${dis(p)}>${ops.map(s=>`<option value="${esc(s)}" ${s===(atual[p]||'')?'selected':''}>${esc(s||'Escolher')}</option>`).join('')}</select></label>`;
 const seg=(i,q,rot)=>`<td data-l="${rot}"><span class="seg" role="group" aria-label="${esc(i)}, ${rot}">${Object.entries(NOMES).map(([k,t])=>`<button type="button" class="${k}" data-ck="${esc(i)}" data-q="${q}" data-e="${k}" aria-pressed="${atual.check[i]?.[q]===k}" ${(q==='e'?E():S())?'disabled':''}>${t}</button>`).join('')}</span></td>`;
 const tick=(g,i,t=i)=>`<label class="tick"><input type="checkbox" data-g="${g}" data-i="${esc(i)}" ${atual[g][i]?'checked':''} ${(g==='voltou'?S():E())?'disabled':''}>${esc(t)}</label>`;
 const upFoto=(q,d)=>d?'':`<div class="row"><span class="btn up">Tirar foto<input type="file" id="cam-${q}" aria-label="Tirar foto da ${q}" data-foto="${q}" accept="image/*" capture="environment"></span><span class="btn up">Escolher da galeria<input type="file" id="gal-${q}" aria-label="Escolher foto da ${q}" data-foto="${q}" accept="image/*" multiple></span></div>`;
 const blocoAss=(k,rot)=>{const a=atual[k];return `<div class="ass">${a?`<div><img src="${esc(a.img)}" alt="${rot}"><p>${rot}: ${esc(a.nome)}, ${esc(quando(a.em))}</p></div><button data-reabre="${k}">Corrigir (exige nova assinatura)</button>`:`<p>${rot}: ainda sem assinatura.</p><button data-assina="${k}">Cliente assinar na tela</button>`}</div>`};
 function alertas(o){const a=[];
  for(const i of o.itens){const c=o.check[i];if(c?.e==='ok'&&c?.s==='def')a.push(`"${i}" entrou OK e está saindo com defeito`)}
- if(FIM.includes(o.status))for(const i of o.acs)if(o.veio[i]&&!o.voltou[i])a.push(`"${i}" não foi marcado como devolvido`);return a}
+ if(FIM.includes(o.status))for(const i of o.acs)if(o.veio[i]&&!o.voltou[i])a.push(`"${i}" não foi marcado como devolvido`);
+ if(['Em conserto','Pronto'].includes(o.status)&&total(o)&&!aprovado(o))a.push(`o cliente ainda não aprovou o valor de ${rs(total(o))}`);
+ if(saldo(o)<0&&total(o))a.push(`o cliente pagou ${rs(-saldo(o))} a mais`);return a}
 function pintaAlertas(){const a=[...alertas(atual),...suspeitas(atual)],e=$('#alertas'),l=$('#lembrete');if(e){e.hidden=!a.length;e.textContent='Confira: '+a.join('; ')+'.'}
  if(l){const f=faltaOpc(atual);l.hidden=!f.length||E();l.textContent='Ainda em branco: '+f.join(', ')+'.'}
  for(const [p,ok] of [['nome',String(atual.nome||'').trim().length>1],['fone',foneOk(atual.fone)]]){const c=$('#c-'+p);if(c)c.closest('label').classList.toggle('falta1',!ok)}}
@@ -111,8 +118,9 @@ function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.t
  ${R?'':`<section class="fase"><div><small>Situação</small><b>${esc(o.status)}</b></div>${fechada(o)?'<button id="reabrir">Reabrir ordem</button>':'<button class="pri" id="entregar">Entregar e fechar</button>'}</section>`}${E()?'<p class="note">Entrada assinada pelo cliente. Para proteger a assinatura, os dados da entrada ficaram travados.</p>':''}
  ${R?'':`<section><div class="g">${campo('Número','num','w3 m6','type="number" min="1" inputmode="numeric"')}${campo('Data de entrada','data','w3 m6','type="date"')}${sel('Situação','status',STATUS)}<div class="w3" style="align-self:end"><button id="zap" style="width:100%">Avisar no WhatsApp</button></div></div>${o.avisos?.length?`<p style="margin-bottom:0">Avisos abertos no WhatsApp: ${esc(o.avisos.map(quando).join('; '))}</p>`:''}</section>`}
  <section><div class="g"><label class="w12"><span>Técnico responsável por este aparelho</span><select id="c-tecnico" data-p="tecnico">${tecs.map(x=>`<option value="${esc(x)}" ${x===(o.tecnico||'')?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></div></section>
- <section><h2>Cliente</h2><div class="g">${campo('Nome','nome','w8','autocomplete="off"')}${campo('Telefone com DDD','fone','','type="tel" autocomplete="off"')}${campo('Endereço','end','w8','autocomplete="off"')}${campo('CPF ou RG','doc','','autocomplete="off"')}</div></section>
- <section><h2>Aparelho</h2><div class="g">${sel('Tipo','tipo',tipos,'w6')}${campo('Marca','marca','w6')}${campo('Modelo','modelo','w6 m6')}${campo('Cor','cor','w6 m6')}${campo('Número de série ou IMEI','serie','w6')}${campo('Senha do aparelho (apagada na entrega)','senha','w6','autocomplete="off"')}${area('O que o cliente relatou','defeito')}</div></section>
+ <section><h2>Cliente</h2><div class="g">${campo('Nome','nome','w8','autocomplete="off" list="nomes"')}${campo('Telefone com DDD','fone','','type="tel" autocomplete="off"')}${campo('Endereço','end','w8','autocomplete="off"')}${campo('CPF ou RG','doc','','autocomplete="off"')}</div><datalist id="nomes">${[...new Set(vivas().map(x=>x.nome).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist><p id="cli" hidden></p></section>
+ <section><h2>Aparelho</h2><div class="g">${sel('Tipo','tipo',tipos,'w6')}${campo('Marca','marca','w6')}${campo('Modelo','modelo','w6 m6')}${campo('Cor','cor','w6 m6')}${campo('Número de série ou IMEI','serie','w6')}${campo('Senha do aparelho (apagada na entrega)','senha','w6','autocomplete="off"')}${area('O que o cliente relatou','defeito')}${sel('Como recebeu','local',['','Retirado com o cliente','Entregue pelo cliente','Atendimento no local'],'w6')}${sel('Dados do aparelho','dados',['','Cliente já fez cópia','Pode apagar os dados','Não pode apagar os dados','Não se aplica'],'w6')}${campo('É retorno de garantia? Número da ordem anterior','retorno','w12','inputmode="numeric"')}</div></section>
+ <section><h2>Serviço e valor</h2><div id="orc">${valores()}</div></section>
  <section><h2>O que veio junto</h2><div class="row">${o.acs.map(i=>tick('veio',i)).join('')}${tick('veio','nenhum','Só o aparelho, sem acessório')}</div>${campo('Outros acessórios','acOutro')}</section>
  <section><h2>Estado na entrada</h2><div class="row">${SINAIS.map(i=>tick('sinais',i)).join('')}</div>${area('Detalhes (onde está o risco, a trinca etc.)','estado')}
  <div class="row" style="margin-top:12px"><button id="semteste" aria-pressed="${!!o.semTeste}" class="${o.semTeste?'pri':''}" ${E()?'disabled':''}>${o.semTeste?'Recebido sem testar (marcado)':'Marcar: recebido sem testar'}</button></div></section>
@@ -120,13 +128,14 @@ function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.t
  <section><h2>Fotos da entrada</h2>${upFoto('entrada',E())}<div class="fotos" data-fotos="entrada"></div></section>
  ${R?'':`<section><h2>Checklist: como chegou e como saiu</h2><table class="ck"><thead><tr><th>Item</th><th>Entrada</th><th>Saída</th></tr></thead><tbody>${o.itens.map(i=>`<tr><td><b>${esc(i)}</b></td>${seg(i,'e','Entrada')}${seg(i,'s','Saída')}</tr>`).join('')}</tbody></table>
  <div class="row" style="margin-top:12px"><button data-resto="e" ${E()?'disabled':''}>Entrada: resto não testado</button><button data-resto="s" ${S()?'disabled':''}>Saída: resto não testado</button></div></section>
- <section><h2>Serviço e entrega</h2><div class="g">${area('Serviço feito e peças trocadas','servico')}${campo('Valor total (R$)','valor','w3 m6','inputmode="decimal"')}${sel('Pagamento','pago',['Pendente','Pago em dinheiro','Pago no Pix','Pago no cartão'],'w3 m6')}${campo('Garantia (dias)','garantia','w3 m6','type="number" min="0"')}${campo('Data de saída','saida','w3 m6','type="date"')}</div>
+ <section><h2>Serviço e entrega</h2><div class="g">${area('Diagnóstico do técnico (sai no PDF)','laudo')}${area('Serviço feito e peças trocadas','servico')}${campo('Garantia (dias)','garantia','w3 m6','type="number" min="0"')}${campo('Data de saída','saida','w3 m6','type="date"')}</div>
  <h2 style="margin-top:18px">Devolvido ao cliente</h2><div class="row">${o.acs.map(i=>tick('voltou',i)).join('')}</div><h2 style="margin-top:12px">Fotos da saída</h2>${upFoto('saída',S())}<div class="fotos" data-fotos="saída"></div>
  <div class="g" style="margin-top:14px">${area('Anotações internas (não saem no PDF nem na impressão)','notas')}</div></section>`}
  <section><h2>Assinatura</h2>${blocoAss('assEntrada','Cliente na entrada')}${R?'':blocoAss('assSaida','Cliente na retirada')}</section>
- ${R?'<button id="completa">Ver todos os campos (número, situação, serviço e valor)</button>':''}
+ ${R?'<button id="completa">Ver todos os campos (número, situação, diagnóstico e entrega)</button>':''}
+ ${o.hist.length?`<button class="ult" id="historico">Última alteração: ${esc(quando(o.hist.at(-1).em))}${o.hist.at(-1).q?', '+esc(o.hist.at(-1).q):''}. Ver histórico</button>`:''}
  <div class="barra"><button class="pri" id="salvar">Salvar e fechar</button><button id="enviar" class="zap">WhatsApp</button><button id="mais">Mais</button></div>`;
- pintaAlertas();pintaFotos()}
+ pintaAlertas();pintaFotos();pintaCliente()}
 async function pintaFotos(){const id=atual?.id;if(!id)return;const l=await fotosDe(id);if(atual?.id!==id)return;
  document.querySelectorAll('[data-fotos]').forEach(e=>{const q=e.dataset.fotos,tr=q==='entrada'?E():S();
   e.innerHTML=l.filter(f=>f.quando===q).map(f=>`<figure>${/^data:image\//.test(f.data||'')?`<img src="${esc(f.data)}" alt="Foto da ${esc(q)}">`:'<p>Foto na nuvem. Conecte para ver.</p>'}${tr?'':`<button data-xfoto="${esc(f.id)}">Remover</button>`}</figure>`).join('')})}
@@ -134,11 +143,62 @@ const temAlgo=o=>o.nome||o.marca||o.fone||o.defeito||oss.some(x=>x.id===o.id);
 async function salva(){clearTimeout(timer);timer=null;const o=atual;if(!o||!temAlgo(o))return true;
  const n=parseInt(o.num,10);if(!(n>0)){diz('Não salvo: informe o número');return false}
  if(vivas().some(x=>x.id!==o.id&&x.num===n)){if(o.numAuto&&!o.assEntrada){o.num=prox();const t=$('#numt'),c=$('#c-num');if(t)t.textContent=n4(o.num);if(c)c.value=o.num;return salva()}diz(`Não salvo: já existe a ordem ${n4(n)}`);return false}
- try{const c=structuredClone(o);c.num=n;c.fone=mostraFone(c.fone);await grava('os',c);o.alterado=c.alterado;const i=oss.findIndex(x=>x.id===c.id);i<0?oss.push(c):oss[i]=c;diz('Salvo');agendaPasta();return true}
+ try{o.valor=total(o)?reais(total(o)):'';anota(o);const c=structuredClone(o);c.num=n;c.fone=mostraFone(c.fone);const ant=oss.find(x=>x.id===c.id);if(ant&&igual(ant,c)){diz('Salvo');return true}await grava('os',c);o.alterado=c.alterado;const i=oss.findIndex(x=>x.id===c.id);i<0?oss.push(c):oss[i]=c;diz('Salvo');agendaPasta();return true}
  catch(e){diz('Não foi possível salvar: '+(e?.message||'erro no navegador'));return false}}
 const mudou=()=>{diz('Salvando…');clearTimeout(timer);timer=setTimeout(salva,400);pintaAlertas()};
 const refaz=()=>{const y=scrollY;ficha();scrollTo(0,y)};
-function nova(){const r=true;sincroniza();const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={numAuto:true,tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],pago:'Pendente',garantia:90,check:{},veio:{},voltou:{},sinais:{}};rapida=r;vai('ficha')}
+function nova(){const r=true;sincroniza();const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={numAuto:true,tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],garantia:90,check:{},veio:{},voltou:{},sinais:{}};rapida=r;usa(completa(atual),true);vai('ficha')}
+
+/* ===== Histórico de alterações ===== */
+const quem=()=>loc.get('quem','');
+const igual=(a,b)=>{const j=x=>JSON.stringify(Object.fromEntries(Object.entries(x).filter(([k,v])=>k!=='alterado'&&v!==undefined).sort((p,q)=>p[0]<q[0]?-1:1)));return j(a)===j(b)};
+/* Cada vez que a ordem é aberta vira um registro só, com o antes e o depois */
+function usa(o,nova){atual=o;sess=o&&{id:uid(),base:structuredClone(o),e:nova?['Ordem criada']:[],nova:!!nova}}
+const ev=t=>{if(sess)sess.e.push(t)};
+function anota(o){if(!sess||o!==atual)return;const c=sess.nova?[]:diferencas(sess.base,o),i=o.hist.findIndex(h=>h.id===sess.id);
+ if(!c.length&&!sess.e.length){if(i>=0)o.hist.splice(i,1);return}
+ const ant=o.hist[i],novo={id:sess.id,em:Date.now(),q:quem(),e:[...sess.e],c};if(ant&&JSON.stringify([ant.e,ant.c])===JSON.stringify([novo.e,novo.c])&&!sess.nova)return;
+ if(i>=0)o.hist[i]=sess.nova&&JSON.stringify(ant.e)===JSON.stringify(novo.e)?{...ant,em:ant.em}:novo;else o.hist.push(novo);if(o.hist.length>300)o.hist.splice(1,o.hist.length-300)}
+const verHist=o=>abre(`<h2>Histórico da ordem ${esc(n4(o.num))}</h2><p>Só aparece aqui no sistema. Não sai no PDF do cliente.</p><ol class="hist">${[...o.hist].reverse().map(h=>`<li><b>${esc(quando(h.em))}</b> ${esc(h.q||'sem identificação')}<ul>${[...(h.e||[]),...(h.c||[])].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')||'<li>Nada registrado ainda.</li>'}</ol><button data-fecha>Fechar</button>`);
+const perguntaQuem=()=>abre(`<h2>Quem está usando este aparelho?</h2><p>O nome fica no histórico de alterações e no caixa. Você muda depois em Ajustes, Técnicos.</p><div class="menu">${cfg.tecnicos.map(x=>`<button data-quem="${esc(x)}"><b>${esc(x)}</b></button>`).join('')}</div>`);
+
+/* ===== Cliente que já veio antes ===== */
+function anterior(){if(E())return null;const f=foneDe(atual.fone),n=norm(atual.nome).trim();return vivas().filter(x=>x.id!==atual.id&&((foneOk(f)&&foneDe(x.fone)===f)||(n.length>3&&norm(x.nome).trim()===n))).sort((a,b)=>b.num-a.num)[0]}
+function pintaCliente(){const e=$('#cli');if(!e)return;const a=anterior(),falta=a&&['nome','fone','doc','end'].filter(k=>a[k]&&!String(atual[k]||'').trim());e.hidden=!falta?.length;if(falta?.length)e.innerHTML=`<button id="puxa">Preencher com os dados de ${esc(a.nome)} (ordem ${esc(n4(a.num))})</button>`}
+
+/* ===== Serviço, valor e aprovação ===== */
+function valores(){const o=atual,tr=S();
+ return `${o.orc.map((i,n)=>`<div class="li"><select data-ot="${n}" id="ot-${n}" aria-label="Tipo" ${tr?'disabled':''}>${['Serviço','Peça'].map(x=>`<option ${x===i.t?'selected':''}>${x}</option>`).join('')}</select><input data-od="${n}" id="od-${n}" aria-label="Descrição" placeholder="${i.t==='Peça'?'Ex.: tela nova':'Ex.: troca de tela'}" value="${esc(i.d)}" ${tr?'disabled':''}><input data-ov="${n}" id="ov-${n}" aria-label="Valor em reais" inputmode="decimal" placeholder="0,00" value="${i.v?esc(reais(i.v)):''}" ${tr?'disabled':''}>${tr?'':`<button data-ox="${n}" aria-label="Remover linha">×</button>`}</div>`).join('')}
+ ${tr?'':'<div class="row"><button id="mais-s">+ Serviço</button><button id="mais-p">+ Peça</button></div>'}
+ ${o.orc.length?`<div class="g" style="margin-top:12px"><label class="w6 m6"><span>Desconto (R$)</span><input id="o-desc" inputmode="decimal" placeholder="0,00" value="${o.desc?esc(reais(o.desc)):''}" ${tr?'disabled':''}></label>${campo('Previsão de entrega','prev','w6 m6','type="date"')}</div>`:''}
+ <div id="o-ac">${acoes()}</div>`}
+/* Total, aprovação e pagamento: redesenha enquanto se digita, sem mexer nos campos */
+function acoes(){const o=atual,t=total(o),si=situOrc(o),pg=o.pgs||[];
+ return `<div class="tot"><span>Total</span><b id="o-total">${esc(rs(t))}</b></div><p id="o-sit" class="sit ${aprovado(o)?'bom':recusado(o)?'mau':''}">${esc(si)}${aprovado(o)?`: ${esc(o.aprov.como.toLowerCase())}, ${esc(quando(o.aprov.em))}`:''}</p>
+ ${t?'':'<p class="dica">Ainda sem valor? Pode deixar assim. A ordem sai como "valor a definir" e você manda o orçamento depois.</p>'}
+ ${t&&!aprovado(o)&&!fechada(o)?`${!E()?'<p class="dica">Se o cliente assinar a entrada com este valor, ele já fica aprovado.</p>':''}<div class="row"><button class="zap" id="orc-zap">Enviar orçamento no WhatsApp</button><button id="orc-resp">Registrar resposta do cliente</button></div>`:''}
+ ${t||pg.length?`<h2 style="margin-top:18px">Pagamento</h2>${pg.map(x=>`<div class="pg ${x.estorno?'est':''}"><span><b>${esc(rs(x.v))}</b> ${esc(x.f)}<small>${esc(quando(x.em))}${x.q?', '+esc(x.q):''}${x.estorno?', estornado':''}</small></span>${x.estorno?'':`<button data-est="${esc(x.id)}">Estornar</button>`}</div>`).join('')}<div class="tot"><span>${saldo(o)>0?'Falta receber':'Situação'}</span><b>${esc(saldo(o)>0?rs(saldo(o)):situPg(o))}</b></div>${saldo(o)>0?'<button class="pri" id="receber">Receber pagamento</button>':''}`:''}`}
+const pintaOrc=()=>{const e=$('#orc');if(e)e.innerHTML=valores()};
+function somaOrc(){$('#o-ac').innerHTML=acoes()}
+function aprova(ok,como,x={}){const o=atual;o.aprov={ok,valor:total(o),como,em:Date.now(),q:quem(),...x};ev(`${ok?'Cliente aprovou':'Cliente recusou'} ${rs(total(o))} (${como.toLowerCase()})`);if(ok&&['Recebido','Em análise','Aguardando aprovação'].includes(o.status)&&como!=='Assinatura na entrada')o.status='Em conserto'}
+function recebe(){const o=atual,f=Math.max(0,saldo(o));abre(`<h2>Receber pagamento</h2><p>Ordem ${esc(n4(o.num))}, ${esc(o.nome)}. Total ${esc(rs(total(o)))}, falta ${esc(rs(f))}.</p><div class="g"><label class="w12"><span>Valor recebido (R$)</span><input id="r-v" inputmode="decimal" value="${f?esc(reais(f)):''}"></label><label class="w12"><span>Forma</span><select id="r-f"><option value="">Escolher</option>${FORMAS.map(x=>`<option>${x}</option>`).join('')}</select></label></div><p id="a-msg" role="status" class="falta"></p><div class="row"><button class="pri" id="r-ok">Confirmar recebimento</button><button data-fecha>Cancelar</button></div>`)}
+const paga=(v,f)=>{(atual.pgs??=[]).push({id:uid(),v,f,em:Date.now(),q:quem()});ev(`Recebeu ${rs(v)} (${f})`)};
+
+/* ===== Caixa ===== */
+const iniDia=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+function periodo(){const d=new Date,h=iniDia(d),m=(a)=>new Date(d.getFullYear(),d.getMonth()+a,1).getTime();return {hoje:[h,Infinity],semana:[new Date(d.getFullYear(),d.getMonth(),d.getDate()-6).getTime(),Infinity],mes:[m(0),Infinity],anterior:[m(-1),m(0)],tudo:[0,Infinity]}[cxP]}
+const lancs=()=>[...vivas().flatMap(o=>pagos(o).map(p=>({em:p.em,v:p.v,f:p.f,q:p.q,d:`Ordem ${n4(o.num)}, ${o.nome||'sem nome'}`,os:o.id}))),...movs.filter(m=>!m.apagada).map(m=>({em:m.em,v:m.t==='saida'?-m.v:m.v,f:m.f,q:m.q,d:m.d,mov:m.id}))].sort((a,b)=>b.em-a.em);
+const noPeriodo=()=>{const [a,b]=periodo();return lancs().filter(x=>x.em>=a&&x.em<b)};
+function caixa(){document.title='OS Botazzo.Net';const l=noPeriodo(),ent=l.filter(x=>x.v>0).reduce((a,x)=>a+x.v,0),sai=-l.filter(x=>x.v<0).reduce((a,x)=>a+x.v,0),dev=vivas().filter(o=>fechada(o)&&saldo(o)>0),prevs=vivas().filter(o=>!fechada(o)&&aprovado(o)&&saldo(o)>0),sm=a=>a.reduce((t,o)=>t+saldo(o),0),pf={};l.forEach(x=>pf[x.f]=(pf[x.f]||0)+x.v);let dia='';
+ app.innerHTML=`${abas('caixa')}<div class="top"><h1>Caixa</h1><span id="saved" role="status"></span></div>
+ <div class="chips rola">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],['anterior','Mês passado'],['tudo','Tudo']].map(([k,n])=>`<button data-cx="${k}" aria-pressed="${k===cxP}">${n}</button>`).join('')}</div>
+ <div class="cxs"><div><small>Entrou</small><b>${esc(rs(ent))}</b></div><div><small>Saiu</small><b>${esc(rs(sai))}</b></div><div class="forte"><small>Saldo do período</small><b>${esc(rs(ent-sai))}</b></div></div>
+ <div class="cxs dois"><button data-f="receber" data-lista="1"><small>A receber de ordens fechadas (${dev.length})</small><b>${esc(rs(sm(dev)))}</b></button><div><small>Aprovado em aberto (${prevs.length})</small><b>${esc(rs(sm(prevs)))}</b></div></div>
+ ${Object.keys(pf).length?`<p class="dica">Por forma: ${esc(Object.entries(pf).map(([k,v])=>`${k} ${rs(v)}`).join('; '))}</p>`:''}
+ <div class="row" style="margin:14px 0"><button id="cx-sai">Lançar saída</button><button id="cx-ent">Lançar outra entrada</button>${l.length?'<button id="cx-csv">Baixar planilha</button>':''}</div>
+ <div id="lancs">${l.slice(0,400).map(x=>{const k=new Date(x.em).toLocaleDateString('pt-BR'),c=k!==dia?`<h2 class="dia">${esc(k)}</h2>`:'';dia=k;return `${c}<div class="pg"><span>${x.os?`<button class="lk" data-abrir="${esc(x.os)}">${esc(x.d)}</button>`:`<b>${esc(x.d)}</b>`}<small>${esc([x.f,x.q,new Date(x.em).toLocaleTimeString('pt-BR',{timeStyle:'short'})].filter(Boolean).join(', '))}</small></span><b class="${x.v<0?'neg':'posi'}">${esc(rs(x.v))}</b>${x.mov?`<button data-xmov="${esc(x.mov)}">Apagar</button>`:''}</div>`}).join('')||'<p class="qtd">Nenhum lançamento neste período.</p>'}</div>`}
+const lanca=t=>abre(`<h2>${t==='saida'?'Lançar saída':'Lançar entrada'}</h2><p>${t==='saida'?'Compra de peça, transporte, ferramenta e outros gastos.':'Só para dinheiro que não é de uma ordem. Pagamento de cliente se registra dentro da ordem.'}</p><div class="g"><label class="w12"><span>Descrição</span><input id="m-d" autocomplete="off"></label><label class="w6 m6"><span>Valor (R$)</span><input id="m-v" inputmode="decimal"></label><label class="w6 m6"><span>Forma</span><select id="m-f">${FORMAS.map(x=>`<option>${x}</option>`).join('')}</select></label></div><p id="a-msg" role="status" class="falta"></p><div class="row"><button class="pri" id="m-ok" data-tp="${t}">Lançar</button><button data-fecha>Cancelar</button></div>`);
+const csv=l=>{const c=v=>{let t=String(v??'');if(/^[=+\-@\t]/.test(t)&&!/^-?[\d.,]+$/.test(t))t="'"+t;return `"${t.replace(/"/g,'""')}"`};return '\ufeff'+[['Data','Descrição','Forma','Quem','Valor'],...l.map(x=>[new Date(x.em).toLocaleString('pt-BR'),x.d,x.f,x.q,(x.v<0?'-':'')+reais(Math.abs(x.v))])].map(r=>r.map(c).join(';')).join('\r\n')};
 
 /* ===== Assinatura na tela ===== */
 /* Trocar o tipo mantém o que existe nos dois checklists */
@@ -146,8 +206,10 @@ function trocaTipo(n){const x=acha(n),a=atual,fica=(g,l)=>Object.fromEntries(Obj
  Object.assign(a,{tipo:n,itens:[...x.ck],acs:[...x.ac],check:fica('check',x.ck),veio:fica('veio',x.ac),voltou:fica('voltou',x.ac)});if(a.semTeste)for(const i of a.itens)(a.check[i]??={}).e??='nt';refaz();mudou()}
 function pedeTipo(n){const x=acha(n),a=atual,some=[...Object.keys(a.veio).filter(i=>a.veio[i]&&i!=='nenhum'&&!x.ac.includes(i)),...Object.keys(a.check).filter(i=>(a.check[i].s||(a.check[i].e&&!(a.semTeste&&a.check[i].e==='nt')))&&!x.ck.includes(i))];
  if(!some.length)return trocaTipo(n);$('#c-tipo').value=a.tipo;dlg.innerHTML=`<h2>Trocar para ${esc(n)}?</h2><p>Estes itens marcados não existem nesse tipo e vão sair: ${esc(some.join(', '))}.</p><div class="row"><button class="pri" data-troca="${esc(n)}">Trocar</button><button data-fecha>Cancelar</button></div>`;dlg.showModal()}
-function assinar(k){const ent=k==='assEntrada',vz=faltaOpc(atual),nt=ent&&atual.semTeste?' O aparelho foi recebido sem testar.':'';
- dlg.innerHTML=`<h2>${ent?'Assinatura na entrada':'Assinatura na retirada'}</h2>${ent?`${vz.length?`<p class="falta">Ainda em branco: ${esc(vz.join(', '))}. Depois de assinar, os dados travam.</p>`:''}<p><b>Condições do serviço</b></p><ol class="cond" tabindex="0">${termos(cfg).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}<p>${esc(ent?DECL.entrada+nt:DECL.saida)}</p>
+const fraseDe=k=>k==='assEntrada'?declEntrada(atual):k==='assOrc'?`Aprovo o orçamento da ordem ${n4(atual.num)}, no valor de ${rs(total(atual))}, e autorizo o conserto.`:DECL.saida+(total(atual)?` Estou de acordo com o valor de ${rs(total(atual))}.`:'');
+const resumoOrc=o=>total(o)?`<div class="res">${o.orc.map(i=>`<div><span>${esc(i.t)}: ${esc(i.d||'sem descrição')}</span><b>${esc(rs(i.v||0))}</b></div>`).join('')}${o.desc?`<div><span>Desconto</span><b>${esc(rs(-o.desc))}</b></div>`:''}<div class="t"><span>Total</span><b>${esc(rs(total(o)))}</b></div></div>`:'';
+function assinar(k){const ent=k==='assEntrada',vz=faltaOpc(atual);
+ dlg.innerHTML=`<h2>${ent?'Assinatura na entrada':k==='assOrc'?'Aprovação do orçamento':'Assinatura na retirada'}</h2>${ent?`${vz.length?`<p class="falta">Ainda em branco: ${esc(vz.join(', '))}. Depois de assinar, os dados travam.</p>`:''}<p><b>Condições do serviço</b></p><ol class="cond" tabindex="0">${termos(cfg).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${resumoOrc(atual)}<p>${esc(fraseDe(k))}</p>
  <label><span>Nome de quem assina</span><input id="a-nome" value="${esc(atual.nome)}" autocomplete="off"></label><p style="margin:12px 0 6px">Assine com o dedo no quadro:</p><canvas id="quadro"></canvas>
  <div class="row" style="margin-top:12px"><button class="pri" id="a-ok" data-k="${k}">Confirmar assinatura</button><button id="a-limpa">Limpar</button><button data-fecha>Cancelar</button></div><p id="a-msg" role="status" style="margin:10px 0 0"></p>`;
  if(!dlg.open)dlg.showModal();const c=$('#quadro'),x=c.getContext('2d'),r=devicePixelRatio||1;c.width=c.clientWidth*r;c.height=c.clientHeight*r;
@@ -180,16 +242,22 @@ async function fechaFicha(){if(!temAlgo(atual))return vai('lista');const f=falta
  const op=E()?[]:faltaOpc(atual),su=suspeitas(atual);if(!op.length&&!su.length){avisa(`Ordem ${n4(atual.num)} salva`);return vai('lista')}
  abre(`<h2>Salvo. Quer completar?</h2>${su.length?`<p class="falta">Confira: ${esc(su.join('; '))}.</p>`:''}${op.length?`<p>Ainda em branco: ${esc(op.join(', '))}.</p>`:''}<div class="row"><button class="pri" data-fecha>Completar agora</button><button id="rascunho">Está certo, sair</button></div>`)}
 /* Entrega: reúne num lugar só o que precisa para fechar */
-async function entrega(){if(!await trava())return;const o=atual,veio=o.acs.filter(i=>o.veio[i]);
- abre(`<h2>Entregar e fechar a ordem ${esc(n4(o.num))}</h2><div class="g"><label class="w12"><span>Resultado</span><select id="e-status">${FIM.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="w12"><span>Serviço feito e peças trocadas</span><textarea id="e-servico" style="min-height:64px" ${S()?'disabled':''}>${esc(o.servico)}</textarea></label>
- <label class="w6 m6"><span>Valor (R$)</span><input id="e-valor" inputmode="decimal" value="${esc(o.valor)}" ${S()?'disabled':''}></label><label class="w6 m6"><span>Garantia (dias)</span><input id="e-garantia" type="number" min="0" inputmode="numeric" value="${esc(o.garantia)}" ${S()?'disabled':''}></label><label class="w12"><span>Pagamento</span><select id="e-pago">${['Pendente','Pago em dinheiro','Pago no Pix','Pago no cartão'].map(x=>`<option ${x===o.pago?'selected':''}>${x}</option>`).join('')}</select></label></div>
- ${veio.length||o.acOutro?`<p style="margin:14px 0 0"><b>Devolva ao cliente:</b>${o.acOutro?' '+esc(o.acOutro):''}</p><div class="row">${veio.map(i=>`<label class="tick"><input type="checkbox" class="e-volta" value="${esc(i)}" ${o.voltou[i]?'checked':''} ${S()?'disabled':''}>${esc(i)}</label>`).join('')}</div>`:''}
+async function entrega(){if(!await trava())return;const o=atual,veio=o.acs.filter(i=>o.veio[i]),f=Math.max(0,saldo(o)),tr=S()?'disabled':'',sv=o.servico||o.orc.map(i=>i.d).filter(Boolean).join(', ');
+ abre(`<h2>Entregar e fechar a ordem ${esc(n4(o.num))}</h2><div class="g"><label class="w12"><span>Resultado</span><select id="e-status" ${tr}>${FIM.map(x=>`<option>${x}</option>`).join('')}</select></label>
+ <label class="w12 so-e"><span>Serviço feito e peças trocadas</span><textarea id="e-servico" style="min-height:64px" ${tr}>${esc(sv)}</textarea></label>
+ ${o.orc.length?`<p class="w12 so-e" style="margin:0"><b>Total ${esc(rs(total(o)))}</b>${recebido(o)?`, já recebido ${esc(rs(recebido(o)))}`:''}</p>`:`<label class="w6 m6 so-e"><span>Valor cobrado (R$)</span><input id="e-valor" inputmode="decimal" ${tr}></label>`}
+ <label class="w6 m6 so-d" hidden><span>Taxa de análise, se houver (R$)</span><input id="e-taxa" inputmode="decimal" value="${esc(cfg.taxa)}"></label>
+ <label class="w6 m6 so-e"><span>Garantia (dias)</span><input id="e-garantia" type="number" min="0" inputmode="numeric" value="${esc(o.garantia)}" ${tr}></label>
+ <label class="w6 m6"><span>Recebendo agora (R$)</span><input id="e-rec" inputmode="decimal" value="${f?esc(reais(f)):''}"></label><label class="w6 m6"><span>Forma</span><select id="e-forma"><option value="">Não recebeu agora</option>${FORMAS.map(x=>`<option>${x}</option>`).join('')}</select></label></div>
+ ${veio.length||o.acOutro?`<p style="margin:14px 0 0"><b>Devolva ao cliente:</b>${o.acOutro?' '+esc(o.acOutro):''}</p><div class="row">${veio.map(i=>`<label class="tick"><input type="checkbox" class="e-volta" value="${esc(i)}" ${o.voltou[i]?'checked':''} ${tr}>${esc(i)}</label>`).join('')}</div>`:''}
  <p id="a-msg" role="status" class="falta"></p><div class="row">${S()?'<button class="pri" id="e-fim">Fechar ordem</button>':'<button class="pri" id="e-ass">Cliente assinar e fechar</button><button id="e-fim">Fechar sem assinatura</button>'}<button data-fecha>Cancelar</button></div>`)}
-function fechaEntrega(b){const o=atual,st=$('#e-status').value,sv=$('#e-servico').value.trim(),nao=[...document.querySelectorAll('.e-volta')].filter(x=>!x.checked).map(x=>x.value);
- const pend=[st==='Entregue'&&!sv&&'o serviço feito está em branco',nao.length&&`falta devolver: ${nao.join(', ')}`,$('#e-pago').value==='Pendente'&&soNum($('#e-valor').value)>0&&'o pagamento está pendente'].filter(Boolean),chave=b.id+pend.join();
+function fechaEntrega(b){const o=atual,st=$('#e-status').value,dv=st!=='Entregue',sv=$('#e-servico').value.trim(),nao=[...document.querySelectorAll('.e-volta')].filter(x=>!x.checked).map(x=>x.value),rec=cent($('#e-rec').value),fo=$('#e-forma').value;
+ let orc=o.orc,desc=o.desc;if(!S()){if(dv){const t=cent($('#e-taxa').value);orc=t?[{t:'Serviço',d:'Taxa de análise',v:t}]:[];desc=0}else if(!orc.length&&cent($('#e-valor')?.value))orc=[{t:'Serviço',d:sv||'Serviço',v:cent($('#e-valor').value)}]}
+ const n={...o,orc,desc},t=total(n),fica=saldo(n)-(fo?rec:0),pend=[!dv&&!sv&&'o serviço feito está em branco',!dv&&!t&&'a ordem está sem valor',nao.length&&`falta devolver: ${nao.join(', ')}`,!dv&&t&&!aprovado(n)&&b.id==='e-fim'&&'o cliente não aprovou este valor',fica>0&&`vai ficar faltando receber ${rs(fica)}`,fica<0&&(recebido(n)||fo)&&`o cliente terá pago ${rs(-fica)} a mais`].filter(Boolean),chave=b.id+pend.join();
  if(pend.length&&dlg.dataset.ok!==chave){dlg.dataset.ok=chave;$('#a-msg').textContent=`Atenção: ${pend.join('; ')}. Toque de novo para continuar assim mesmo.`;return false}delete dlg.dataset.ok;
- if(!S()){Object.assign(o,{servico:sv,valor:$('#e-valor').value.trim(),garantia:$('#e-garantia').value});o.saida||=hoje();document.querySelectorAll('.e-volta').forEach(x=>o.voltou[x.value]=x.checked)}o.pago=$('#e-pago').value;Object.assign(o,{status:st,senha:''});return true}
-function pronta(){abre(`<h2>Ordem ${esc(n4(atual.num))} fechada</h2><p>Ela saiu de "Em aberto" e fica em "Fechadas". Você acha pela busca quando precisar.</p><div class="row">${faltaGarantia(atual).length||atual.status!=='Entregue'?'':'<button class="pri" id="garantia">Enviar termo de garantia</button>'}<button id="enviar">Enviar ordem</button><button id="rascunho">Voltar às ordens</button></div>`)}
+ if(!S()){if(dv&&o.orc.length)o.orcRec={orc:o.orc,desc:o.desc};Object.assign(o,{orc,desc,servico:dv?o.servico:sv,garantia:$('#e-garantia').value});o.saida||=hoje();document.querySelectorAll('.e-volta').forEach(x=>o.voltou[x.value]=x.checked)}
+ if(fo&&rec)paga(rec,fo);Object.assign(o,{status:st,senha:''});return true}
+function pronta(){abre(`<h2>Ordem ${esc(n4(atual.num))} fechada</h2>${saldo(atual)>0?`<p class="falta">Falta receber ${esc(rs(saldo(atual)))}. Ela aparece em "A receber".</p>`:''}<p>Ela saiu de "Em aberto" e fica em "Fechadas". Você acha pela busca quando precisar.</p><div class="row">${faltaGarantia(atual).length||atual.status!=='Entregue'?'':'<button class="pri" id="garantia">Enviar termo de garantia</button>'}<button id="enviar">Enviar ordem</button><button id="rascunho">Voltar às ordens</button></div>`)}
 async function imprime(h){$('#print').innerHTML=h;await Promise.all([...document.querySelectorAll('#print img')].map(i=>i.decode().catch(()=>{})));window.print()}
 function branco(){app.innerHTML=`<div class="top"><h1>Folhas em branco</h1></div><section><div class="g">
  <label><span>Modelo do checklist</span><select id="b-tipo">${cfg.tipos.map(t=>`<option>${esc(t.n)}</option>`).join('')}</select></label>
@@ -202,12 +270,12 @@ const ABAS=[['tec','Técnicos','Cadastrar e remover quem atende'],['tipos','Tipo
 async function config(){const c=(l,k,x='w6',a='')=>`<label class="${x}"><span>${l}</span><input id="k-${k}" data-k="${k}" value="${esc(cfg[k])}" ${a}></label>`,lix=oss.filter(o=>o.apagada);tipoEd=Math.min(tipoEd,cfg.tipos.length-1);const t=cfg.tipos[tipoEd];
  if(!ABAS.some(x=>x[0]===aba)){app.innerHTML=`<div class="top"><h1>Ajustes</h1></div><div class="menu">${ABAS.map(([k,n,d])=>`<button data-aba="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;return}
  if(aba==='branco')return branco();
- const P={tec:()=>`<section><h2>Técnicos</h2>${cfg.tecnicos.map(x=>`<div class="ass"><p><b>${esc(x)}</b></p><button data-tecx="${esc(x)}">Remover</button></div>`).join('')||'<p>Nenhum técnico cadastrado.</p>'}<div class="row" style="margin-top:12px"><input id="tec-novo" aria-label="Nome do novo técnico" placeholder="Nome do novo técnico" autocomplete="off" style="flex:1 1 200px;width:auto"><button class="pri" id="tec-add">Cadastrar técnico</button></div></section>`,
+ const P={tec:()=>`<section><label><span>Quem usa este aparelho (sai no histórico e no caixa)</span><select id="quem">${['',...cfg.tecnicos].map(x=>`<option value="${esc(x)}" ${x===quem()?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></section><section><h2>Técnicos</h2>${cfg.tecnicos.map(x=>`<div class="ass"><p><b>${esc(x)}</b></p><button data-tecx="${esc(x)}">Remover</button></div>`).join('')||'<p>Nenhum técnico cadastrado.</p>'}<div class="row" style="margin-top:12px"><input id="tec-novo" aria-label="Nome do novo técnico" placeholder="Nome do novo técnico" autocomplete="off" style="flex:1 1 200px;width:auto"><button class="pri" id="tec-add">Cadastrar técnico</button></div></section>`,
  tipos:()=>`<section><h2>Tipos de aparelho e checklist</h2><p>Mudanças valem para as próximas ordens. As antigas continuam como foram assinadas.</p><div class="chips">${cfg.tipos.map((x,i)=>`<button data-te="${i}" aria-pressed="${i===tipoEd}">${esc(x.n)}</button>`).join('')}<button id="t-novo">+ Novo tipo</button></div>
  <div class="g"><label class="w12"><span>Nome do tipo</span><input id="t-n" data-t="n" value="${esc(t.n)}"></label><label class="w6"><span>Itens do checklist, um por linha (até 12)</span><textarea id="t-ck" data-t="ck" style="min-height:270px">${esc(t.ck.join('\n'))}</textarea></label><label class="w6"><span>Acessórios, um por linha (até 8)</span><textarea id="t-ac" data-t="ac" style="min-height:270px">${esc(t.ac.join('\n'))}</textarea></label></div>
  <div class="row" style="margin-top:12px">${tipoEd?'<button id="t-sobe">Mover para o começo</button>':''}${cfg.tipos.length>1?'<button class="danger" id="t-apaga">Apagar este tipo</button>':''}</div></section>`,
- empresa:()=>`<section><h2>Prazo, empresa e condições</h2><div class="g">${c('Prazo para retirar o aparelho (dias)','prazo','w12','type="number" min="1" inputmode="numeric"')}${c('Nome','nome')}${c('Descrição','ramo')}${c('Telefone / WhatsApp','fone')}${c('E-mail','email')}${c('Endereço','end')}${c('Site','site')}
- <label class="w12"><span>Condições, uma por linha. Onde estiver {prazo}, entra o número de dias acima</span><textarea id="k-termos" data-k="termos" style="min-height:280px">${esc(cfg.termos)}</textarea></label><label class="w12"><span>Condições do termo de garantia, uma por linha. {dias} e {fone} são preenchidos sozinhos</span><textarea id="k-tgarantia" data-k="tgarantia" style="min-height:280px">${esc(cfg.tgarantia)}</textarea></label></div></section>`,
+ empresa:()=>`<section><h2>Prazo, empresa e condições</h2><div class="g">${c('Prazo para retirar o aparelho (dias)','prazo','w6','type="number" min="1" inputmode="numeric"')}${c('Taxa de análise se recusar o orçamento (R$, vazio = não cobra)','taxa','w6','inputmode="decimal"')}${c('Nome','nome')}${c('Descrição','ramo')}${c('Telefone / WhatsApp','fone')}${c('E-mail','email')}${c('Endereço','end')}${c('Site','site')}
+ <label class="w12"><span>Condições, uma por linha. {prazo} e {taxa} são preenchidos com os campos acima. Sem taxa, a linha dela não aparece</span><textarea id="k-termos" data-k="termos" style="min-height:280px">${esc(cfg.termos)}</textarea></label><label class="w12"><span>Condições do termo de garantia, uma por linha. {dias} e {fone} são preenchidos sozinhos</span><textarea id="k-tgarantia" data-k="tgarantia" style="min-height:280px">${esc(cfg.tgarantia)}</textarea></label></div></section>`,
  backup:()=>`<section><h2>Backup</h2><div id="pasta"></div><div class="g"><label class="w6"><span>Baixar sozinho uma cópia das ordens (sem fotos)</span><select id="b-dias">${[[1,'Todo dia'],[7,'Toda semana'],[30,'Todo mês'],[0,'Desligado']].map(([v,r])=>`<option value="${v}" ${v===loc.get('dias',7)?'selected':''}>${r}</option>`).join('')}</select></label><div class="w6" style="align-self:end"><button id="bkp">Baixar backup completo, com fotos</button></div></div>
  <label style="display:block;margin-top:16px"><span>Restaurar (arquivo de backup, ou ordens.json junto com as fotos da pasta). Nunca troca uma ordem mais nova por uma antiga</span><input type="file" id="rest" accept=".json,.jpg" multiple></label></section>`,
  lixeira:()=>`<section><h2>Lixeira</h2>${lix.length?lix.map(o=>`<div class="ass"><p><b>${esc(n4(o.num))}</b> ${esc(o.nome||'Sem nome')}</p><button data-volta="${esc(o.id)}">Restaurar</button></div>`).join(''):'<p>Vazia. Ordens apagadas ficam aqui e podem voltar.</p>'}</section>`,
@@ -216,7 +284,7 @@ async function config(){const c=(l,k,x='w6',a='')=>`<label class="${x}"><span>${
 const salvaCfg=async()=>{try{await grava('config',cfg);diz('Salvo');agendaPasta()}catch{diz('Não foi possível salvar')}};
 
 /* ===== Backup ===== */
-const pacote=async comFotos=>{const fs=(await todos('fotos'));const p=['{"app":"os-botazzo","v":2,"cfg":',JSON.stringify(cfg),',"os":',JSON.stringify(oss),',"fotos":['];
+const pacote=async comFotos=>{const fs=(await todos('fotos'));const p=['{"app":"os-botazzo","v":2,"cfg":',JSON.stringify(cfg),',"os":',JSON.stringify(oss),',"caixa":',JSON.stringify(movs),',"fotos":['];
  for(let i=0;i<fs.length;i++){let f=fs[i];if(comFotos&&!f.apagada)f=await comImagem(f);if(!comFotos){f={...f};delete f.data}p.push((i?',':'')+JSON.stringify(f))}p.push(']}');return new Blob(p,{type:'application/json'})};
 async function autoBaixa(){const d=loc.get('dias',7),b=loc.get('backup',0);if(!d||!vivas().length||Date.now()-b<d*864e5||(loc.get('mudou',0)<=b))return;
  if((await um('misc','pasta'))&&loc.get('pastaOk',0)>Date.now()-d*864e5)return;
@@ -242,6 +310,7 @@ async function restaura(arqs){try{const j=arqs.find(a=>/\.json$/i.test(a.name));
   const o=completa(x),a=x.alterado;await grava('os',o);if(a){o.alterado=a;await por('os',o)}n++}
  for(const x of d.fotos||[]){if(!x||typeof x.id!=='string')continue;const l=await um('fotos',x.id);if(l?.data||(l&&l.alterado>=(x.alterado||0)&&!x.data&&!jpg.has(x.id)))continue;
   const f={criado:parseInt(x.id.slice(0,8),36)||0,...x,...l};delete f.enviado;if(jpg.has(x.id))f.data=await urlDe(new Blob([jpg.get(x.id)],{type:'image/jpeg'}));if(f.data&&!/^data:image\/jpeg/.test(f.data))continue;await grava('foto',f)}
+ for(const m of d.caixa||[]){if(!m||!/^cx-[a-z0-9]+$/.test(m.id)||!Number.isInteger(m.v)||movs.some(x=>x.id===m.id&&(x.alterado||0)>=(m.alterado||0)))continue;await grava('config',m)}
  const reserva=Math.max(cfg.next||1,d.cfg?.next||1);if(d.cfg&&!cfg.alterado&&d.v===2)cfg={...cfg,...d.cfg};cfg.next=reserva;await grava('config',cfg);
  await carrega();await config();diz(`${n} ordens restauradas${pulo?`, ${pulo} já estavam atualizadas`:''}`)}catch(e){diz('Não restaurado: '+e.message)}}
 const encolhe=(src,max,q)=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};i.onerror=()=>no(Error('imagem não reconhecida'));i.src=src});
@@ -252,11 +321,11 @@ function login(){app.innerHTML=`<div id="login"><h1>Entrar</h1><p>Área de uso i
 document.addEventListener('submit',async e=>{if(e.target.id!=='f-login')return;e.preventDefault();diz('Entrando…');
  const {data,error}=await sb.auth.signInWithPassword({email:$('#l-email').value.trim(),password:$('#l-senha').value});
  if(error)return diz(/invalid/i.test(error.message)?'E-mail ou senha incorretos.':'Não foi possível entrar: '+error.message);
- sessao=data.session;loc.set('conta',data.user.email);loc.set('cursor',null);vai('lista');sincroniza()});
+ sessao=data.session;loc.set('conta',data.user.email);loc.set('cursor',null);vai('lista');sincroniza();if(!quem()&&cfg.tecnicos.length)setTimeout(perguntaQuem,400)});
 
 /* ===== Navegação e eventos ===== */
 const podeEntrar=()=>loc.get('conta')||loc.get('local');
-function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,config,login})[vista]()}
+function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,caixa,config,login})[vista]()}
 /* O botão Voltar do celular anda por estas telas e só sai do sistema na lista */
 const tela=()=>({v:vista,aba:vista==='config'?aba:'',id:vista==='ficha'?atual?.id:'',r:rapida});
 function vai(v,a=''){if(v==='lista'){if(history.state?.v&&history.state.v!=='lista')return history.go(-(history.state.n||1));vista='lista';atual=null;return mostra()}
@@ -264,23 +333,34 @@ function vai(v,a=''){if(v==='lista'){if(history.state?.v&&history.state.v!=='lis
 addEventListener('popstate',async e=>{const st=e.state||{v:'lista'};if(dlg.open)dlg.close();
  if(vista==='ficha'&&atual){const o=atual;if(!await salva()){history.pushState({...tela(),n:(st.n||0)+1},'');return abre(`<h2>Ordem não salva</h2><p>${esc($('#saved')?.textContent)}</p><button data-fecha>Corrigir</button>`)}
   if(temAlgo(o)){const f=faltaObr(o);if(f.length)avisa(`Ordem ${n4(o.num)} guardada como incompleta: falta ${f.map(x=>x[0]==='fone'?'telefone':'nome').join(' e ')}`);else if(st.v!=='ficha')avisa(`Ordem ${n4(o.num)} salva`)}}
- const o=st.v==='ficha'&&oss.find(x=>x.id===st.id&&!x.apagada);atual=o?completa(o):null;vista=st.v==='ficha'&&!o?'lista':st.v||'lista';aba=st.aba||'';rapida=!!(o&&st.r);mostra();scrollTo(0,0)});
+ const o=st.v==='ficha'&&oss.find(x=>x.id===st.id&&!x.apagada);usa(o?completa(o):null);vista=st.v==='ficha'&&!o?'lista':st.v||'lista';aba=st.aba||'';rapida=!!(o&&st.r);mostra();scrollTo(0,0)});
 const certeza=(b,t)=>{if(b.dataset.certeza)return true;b.dataset.certeza=1;b.textContent=t;return false};
 const C={
  nova,salvar:fechaFicha,rascunho(){dlg.close();vai('lista')},voltar:()=>vista==='ficha'?fechaFicha():history.state?.n?history.back():vai('lista'),ajustes:()=>{if(vista==='ficha')return fechaFicha();if(vista!=='config')vai('config')},
- mais(){abre(`<h2>Ordem ${esc(n4(atual.num))}</h2><div class="menu"><button id="imp"><b>Imprimir as duas vias</b></button><button id="garantia"><b>Termo de garantia</b></button>${rapida?'':'<button id="zap"><b>Avisar a situação no WhatsApp</b></button>'}<button id="apagar" class="danger"><b>Mover para a lixeira</b></button></div><button data-fecha>Fechar</button>`)},
+ mais(){abre(`<h2>Ordem ${esc(n4(atual.num))}</h2><div class="menu"><button id="imp"><b>Imprimir as duas vias</b></button><button id="garantia"><b>Termo de garantia</b></button><button id="historico"><b>Histórico de alterações</b></button>${rapida?'':'<button id="zap"><b>Avisar a situação no WhatsApp</b></button>'}<button id="apagar" class="danger"><b>Mover para a lixeira</b></button></div><button data-fecha>Fechar</button>`)},
  entregar:entrega,async 'e-fim'(b){if(!fechaEntrega(b))return;refaz();if(await salva())pronta()},async 'e-ass'(b){if(!fechaEntrega(b))return;const st=atual.status;refaz();if(await salva())assinar('assSaida')},
- reabrir(b){if(!certeza(b,'Toque de novo para reabrir'))return;atual.status='Em análise';refaz();mudou()},
+ reabrir(b){if(!certeza(b,'Toque de novo para reabrir'))return;const o=atual;o.status='Em análise';if(o.assSaida){delete o.assSaida;ev('Assinatura da retirada removida')}o.saida='';if(o.orcRec){Object.assign(o,o.orcRec);delete o.orcRec}ev('Ordem reaberta');refaz();mudou()},
  async 'z-ok'(b){const v=$('#z-fone').value;if(!foneOk(v))return $('#a-msg').textContent='Número incompleto. Digite o DDD e o número.';atual.fone=mostraFone(v);refaz();dlg.close();await preparaEnvio(!!b.dataset.gar)},recarrega:()=>location.reload(),
  completa:()=>{rapida=false;ficha();scrollTo(0,0)},
  semteste(){atual.semTeste=!atual.semTeste;for(const i of atual.itens){const c=atual.check[i]??={};if(atual.semTeste)c.e??='nt';else if(c.e==='nt')delete c.e}refaz();mudou()},
  enviar:()=>preparaEnvio(false),garantia:()=>preparaEnvio(true),
  async imp(){dlg.close();if(await trava()){atual.numAuto=false;const o=completa(atual);imprime(folha(cfg,o,{n:o.tipo,ck:o.itens,ac:o.acs},o.num))}},
  async zap(){if(!await trava())return;dlg.close();const o=atual;const ap=[o.tipo,nomeAp(o)].filter(Boolean).join(' ');
-  abreZap(o,`${ola(o)}, ${o.status==='Pronto'?`seu aparelho (${ap}), ordem ${n4(o.num)}, está pronto para retirada${o.valor?`. Valor: R$ ${o.valor}`:''}. O prazo para retirar é de ${prazo()} dias após o aviso.`:`sobre a ordem ${n4(o.num)} (${ap}): situação atual é "${o.status}".`}`);(o.avisos??=[]).push(Date.now());refaz();mudou()},
- async apagar(b){if(!certeza(b,'Clique de novo para mover à lixeira'))return;clearTimeout(timer);const i=oss.findIndex(x=>x.id===atual.id);if(i>=0){oss[i]={...oss[i],apagada:true};await grava('os',oss[i])}atual=null;dlg.close();vai('lista')},
+  abreZap(o,`${ola(o)}, ${o.status==='Pronto'?`seu aparelho (${ap}), ordem ${n4(o.num)}, está pronto para retirada${total(o)?`. Total: ${rs(total(o))}${saldo(o)<=0?', já pago':recebido(o)?`, falta ${rs(saldo(o))}`:''}`:''}. O prazo para retirar é de ${prazo()} dias após o aviso.`:`sobre a ordem ${n4(o.num)} (${ap}): situação atual é "${o.status}".`}`);(o.avisos??=[]).push(Date.now());refaz();mudou()},
+ async apagar(b){if(!certeza(b,recebido(atual)?`Tem ${rs(recebido(atual))} no caixa, que também vai sair. Toque de novo`:'Clique de novo para mover à lixeira'))return;clearTimeout(timer);const i=oss.findIndex(x=>x.id===atual.id);if(i>=0){oss[i]={...oss[i],apagada:true};await grava('os',oss[i])}atual=null;dlg.close();vai('lista')},
  async 'a-ok'(b){const c=$('#quadro'),n=$('#a-nome').value.trim();if(!n)return $('#a-msg').textContent='Escreva o nome de quem assina.';if(c.tracos<40)return $('#a-msg').textContent='Assine dentro do quadro.';
-  const k=b.dataset.k;atual[k]={img:recorta(c),nome:n,em:Date.now(),...(k==='assEntrada'?{cond:termos(cfg)}:{})};atual.numAuto=false;if(k==='assSaida'&&!atual.saida)atual.saida=hoje();dlg.close();refaz();await salva();if(k==='assSaida'&&fechada(atual))pronta()},
+  const k=b.dataset.k,a={img:recorta(c),nome:n,em:Date.now(),decl:fraseDe(k)};atual.numAuto=false;
+  if(k==='assOrc')aprova(true,'Assinatura na tela',a);else{atual[k]={...a,...(k==='assEntrada'?{cond:termos(cfg)}:{})};ev(`${k==='assEntrada'?'Cliente assinou a entrada':'Cliente assinou a retirada'} (${n})`);if(total(atual)&&!aprovado(atual))aprova(true,k==='assEntrada'?'Assinatura na entrada':'Assinatura na retirada',{nome:n})}
+  if(k==='assSaida'&&!atual.saida)atual.saida=hoje();dlg.close();refaz();if(await salva())usa(atual);if(k==='assSaida'&&fechada(atual))pronta()},
+ historico:()=>verHist(atual),
+ 'mais-s'(){atual.orc.push({t:'Serviço',d:'',v:0});pintaOrc();$('#od-'+(atual.orc.length-1)).focus();mudou()},'mais-p'(){atual.orc.push({t:'Peça',d:'',v:0});pintaOrc();$('#od-'+(atual.orc.length-1)).focus();mudou()},
+ async 'orc-zap'(){if(!foneOk(atual.fone))return pedeObr(faltaObr(atual));if(!await trava())return;const o=atual;abreZap(o,`${ola(o)}. Orçamento da ordem ${n4(o.num)} (${[o.tipo,nomeAp(o)].filter(Boolean).join(' ')}):\n\n${o.laudo?`Diagnóstico: ${o.laudo}\n\n`:''}${textoOrc(o)}${o.prev?`\nPrevisão de entrega: ${br(o.prev)}`:''}\n\nO orçamento vale por 10 dias. Para autorizar o conserto, responda *APROVO*.`);o.numAuto=false;if(['Recebido','Em análise'].includes(o.status))o.status='Aguardando aprovação';ev(`Abriu o envio do orçamento de ${rs(total(o))} no WhatsApp`);refaz();mudou()},
+ async 'orc-resp'(){if(!await trava())return;abre(`<h2>O que o cliente respondeu?</h2>${resumoOrc(atual)}<div class="menu"><button id="ap-ass"><b>Vai assinar agora na tela</b></button><button data-ap="Pelo WhatsApp"><b>Aprovou pelo WhatsApp</b><small>Guarde a conversa: ela é a prova</small></button><button data-ap="Por telefone ou pessoalmente"><b>Aprovou por telefone ou pessoalmente</b></button><button data-ap="" class="danger"><b>Recusou</b></button></div><button data-fecha>Cancelar</button>`)},
+ 'ap-ass':()=>assinar('assOrc'),receber:recebe,
+ async 'r-ok'(){const v=cent($('#r-v').value),f=$('#r-f').value;if(!v)return $('#a-msg').textContent='Digite o valor recebido.';if(!f)return $('#a-msg').textContent='Escolha a forma de pagamento.';if(v>saldo(atual)&&dlg.dataset.ok!=='m'+v){dlg.dataset.ok='m'+v;return $('#a-msg').textContent=`É ${rs(v-saldo(atual))} a mais do que falta. Toque de novo se estiver certo.`}delete dlg.dataset.ok;paga(v,f);dlg.close();refaz();await salva()},
+ 'cx-sai':()=>lanca('saida'),'cx-ent':()=>lanca('entrada'),'cx-csv':()=>baixa(new Blob([csv(noPeriodo())],{type:'text/csv'}),`caixa-${cxP}-${hoje()}.csv`),
+ async 'm-ok'(b){const d=$('#m-d').value.trim(),v=cent($('#m-v').value);if(!d||!v)return $('#a-msg').textContent='Preencha a descrição e o valor.';const m={id:'cx-'+uid(),t:b.dataset.tp,d,v,f:$('#m-f').value,q:quem(),em:Date.now()};await grava('config',m);movs.push(m);dlg.close();caixa();agendaPasta()},
+ puxa(){const a=anterior();if(!a)return;for(const k of ['nome','fone','doc','end'])if(a[k]&&!String(atual[k]||'').trim())atual[k]=a[k];refaz();mudou()},
  'a-limpa':()=>$('#quadro').limpa(),
  async 'p-share'(){try{await navigator.share({files:[pdfPronto],title:pdfPronto.name});dlg.close()}catch(e){if(e.name!=='AbortError')baixa(pdfPronto,pdfPronto.name)}},
  'p-baixa':()=>baixa(pdfPronto,pdfPronto.name),'p-zap':b=>abreZap(atual,`${ola(atual)}, segue ${b.dataset.gar?'o termo de garantia da':'a'} sua ordem de serviço ${n4(atual.num)}.`),
@@ -296,18 +376,25 @@ const C={
  async sair(b){const n=(await todos('fila')).length;if(!certeza(b,n?`${n} item(ns) ainda não foram para a nuvem e vão se perder. Sair mesmo assim?`:'Clique de novo para sair'))return;await sb.auth.signOut({scope:'local'});sessao=null;await limpaAparelho();await carrega();history.replaceState({v:'lista',n:0},'');vista='login';mostra()},
  nuvem(){if(!sessao){if(vista==='ficha')return fechaFicha();vai('login')}else sincroniza()}};
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.v)vai(d.v);
+ if(d.v){if(d.v!==vista)vai(d.v)}
+ else if(d.lista){filtro=d.f;vai('lista')}
+ else if(d.cx){cxP=d.cx;caixa()}
+ else if(d.quem!=null){loc.set('quem',d.quem);dlg.close()}
+ else if(d.ox!=null){atual.orc.splice(+d.ox,1);if(!atual.orc.length)atual.desc=0;pintaOrc();mudou()}
+ else if(d.ap!=null){dlg.close();aprova(!!d.ap,d.ap||'Recusado pelo cliente');refaz();await salva()}
+ else if(d.est){if(certeza(b,'Toque de novo para estornar')){const x=atual.pgs.find(x=>x.id===d.est);x.estorno=Date.now();ev(`Estornou ${rs(x.v)} (${x.f})`);refaz();await salva()}}
+ else if(d.xmov){if(certeza(b,'Toque de novo')){const m=movs.find(x=>x.id===d.xmov);m.apagada=true;await grava('config',m);caixa()}}
  else if('fecha' in d)dlg.close();
  else if(d.ir){dlg.close();const c=$('#c-'+d.ir);c?.focus();c?.scrollIntoView({block:'center'})}
  else if(d.aba)vai('config',d.aba);
- else if(d.abrir){atual=completa(oss.find(x=>x.id===d.abrir));rapida=false;vai('ficha')}
+ else if(d.abrir){usa(completa(oss.find(x=>x.id===d.abrir)));rapida=false;vai('ficha')}
  else if(d.f){filtro=d.f;busca='';lista()}
  else if(d.ck){const c=atual.check[d.ck]??={};c[d.q]===d.e?delete c[d.q]:c[d.q]=d.e;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(c[d.q]===x.dataset.e)));mudou()}
  else if(d.resto){for(const i of atual.itens)(atual.check[i]??={})[d.resto]??='nt';refaz();mudou()}
  else if(d.assina){if(!await trava())return;if(d.assina==='assEntrada'&&!atual.acOutro&&!Object.values(atual.veio).some(Boolean)){abre('<h2>Falta marcar os acessórios</h2><p>Antes de o cliente assinar, marque o que veio junto ou "Só o aparelho, sem acessório".</p><button data-fecha>Voltar e marcar</button>');return}assinar(d.assina)}
  else if(d.troca!=null){dlg.close();trocaTipo(d.troca)}
  else if(d.tecx){if(certeza(b,'Clique de novo para remover')){cfg.tecnicos=cfg.tecnicos.filter(x=>x!==d.tecx);config();salvaCfg()}}
- else if(d.reabre){if(certeza(b,'Clique de novo: a assinatura atual será removida')){delete atual[d.reabre];refaz();mudou()}}
+ else if(d.reabre){if(certeza(b,'Clique de novo: a assinatura atual será removida')){delete atual[d.reabre];const como=d.reabre==='assEntrada'?'Assinatura na entrada':'Assinatura na retirada';if(atual.aprov?.como===como)delete atual.aprov;ev(`${como} removida para correção`);refaz();mudou()}}
  else if(d.xfoto){if(certeza(b,'Remover mesmo?')){const f=await um('fotos',d.xfoto);await grava('foto',{...f,apagada:true});const r1=(await fotosDe(atual.id)).find(x=>x.data);atual.mini=r1?await encolhe(r1.data,150,.7):undefined;minis.delete(atual.id);await tirar('misc','mini-'+atual.id);await salva();pintaFotos()}}
  else if(d.te){tipoEd=+d.te;config()}
  else if(d.volta){const o=oss.find(x=>x.id===d.volta);if(vivas().some(x=>x.num===o.num))return diz(`Já existe outra ordem ${n4(o.num)}. Troque o número dela antes.`);delete o.apagada;await grava('os',o);config()}
@@ -315,6 +402,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(t.id==='busca'){busca=t.value.trim();linhas()}
  else if(t.id==='f-tec'){tecF=t.value;linhas()}
+ else if(d.od!=null){atual.orc[d.od].d=t.value;mudou()}
+ else if(d.ov!=null){atual.orc[d.ov].v=cent(t.value);somaOrc();mudou()}
+ else if(d.ot!=null){atual.orc[d.ot].t=t.value;mudou()}
+ else if(t.id==='o-desc'){atual.desc=Math.min(cent(t.value),bruto(atual));somaOrc();mudou()}
+ else if(t.id==='e-status'){const dv=t.value!=='Entregue';document.querySelectorAll('.so-e').forEach(x=>x.hidden=dv);document.querySelectorAll('.so-d').forEach(x=>x.hidden=!dv);$('#e-rec').value=dv?$('#e-taxa').value:saldo(atual)>0?reais(saldo(atual)):''}
+ else if(t.id==='quem')loc.set('quem',t.value)
  else if(t.id==='b-dias')loc.set('dias',+t.value);
  else if(d.k){cfg[d.k]=t.value;salvaCfg()}
  else if(d.t){const x=cfg.tipos=structuredClone(cfg.tipos),v=t.value.split('\n').map(s=>s.trim()).filter(Boolean);if(d.t==='n'){if(!t.value.trim()||x.some((y,i)=>i!==tipoEd&&y.n===t.value.trim()))return diz('Use um nome que ainda não exista');x[tipoEd].n=t.value.trim();$(`[data-te="${tipoEd}"]`).textContent=t.value.trim()}
@@ -324,7 +417,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(d.p){atual[d.p]=t.value;
   if(d.p==='num')atual.numAuto=false;if(d.p==='tecnico')loc.set('tec',t.value);if(d.p==='acOutro'&&t.value.trim()&&atual.veio.nenhum){atual.veio.nenhum=false;$('[data-i=nenhum]').checked=false}
   if(d.p==='status'){if(t.value==='Pronto')atual.prontoEm??=Date.now();if(FIM.includes(t.value)){atual.senha='';if(!atual.saida)atual.saida=hoje();refaz()}}mudou()}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.id==='c-fone'&&atual){t.value=atual.fone=mostraFone(t.value);mudou()}
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='c-fone'&&atual){t.value=atual.fone=mostraFone(t.value);mudou()}if(['c-fone','c-nome'].includes(t.id)&&atual)pintaCliente();if((t.dataset.ov!=null||t.id==='o-desc')&&atual){const v=t.id==='o-desc'?atual.desc:atual.orc[t.dataset.ov].v;t.value=v?reais(v):''}
  if(t.id==='rest'&&t.files.length)restaura([...t.files]);
  else if(t.dataset.foto){const q=t.dataset.foto,os=atual.id,l=[...t.files];t.value='';if(!temAlgo(atual)){scrollTo(0,0);return diz('Preencha o nome do cliente antes das fotos')}if(!await salva())return;
   try{for(const a of l){const data=await reduz(a);await grava('foto',{id:uid(),os,quando:q,criado:Date.now(),data});if(atual?.id===os&&!atual.mini){atual.mini=await encolhe(data,150,.7);await salva()}}diz('Foto salva');agendaPasta()}catch(x){diz('Foto não salva: '+x.message)}pintaFotos()}});
@@ -334,12 +427,12 @@ addEventListener('online',()=>sincroniza());addEventListener('offline',()=>avisa
 setInterval(()=>{if(!document.hidden)sincroniza()},3e4);
 
 /* ===== Início ===== */
-async function carrega(){oss=(await todos('os')).map(completa);cfg={...structuredClone(PADRAO),...await um('cfg','config')}}
+async function carrega(){oss=(await todos('os')).map(completa);cfg={...structuredClone(PADRAO),...await um('cfg','config')};movs=(await todos('cfg')).filter(m=>m.id.startsWith('cx-'))}
 aoMudarEstado=t=>{const e=$('#nuvem');e.textContent=t;e.dataset.e=t==='Sincronizado'?'ok':/Sincronizando|a enviar/.test(t)&&!/Sem/.test(t)?'indo':'ruim'};
-aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!(document.activeElement?.dataset?.p)){atual=completa(o);refaz()}}
+aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!document.activeElement?.matches?.('input,textarea')){usa(completa(o));refaz()}}else if(vista==='caixa'&&!dlg.open)caixa();
  if(vista==='ficha'&&atual?.numAuto&&!dlg.open&&vivas().some(x=>x.id!==atual.id&&x.num===+atual.num)){if(temAlgo(atual))salva();else{atual.num=prox();$('#numt').textContent=n4(atual.num)}}agendaPasta()};
 (async()=>{try{idb=await abreBanco()}catch{app.innerHTML='<p class="note bad">Este navegador não deixou gravar dados. Saia da aba anônima e abra no Chrome, Edge ou Safari.</p>';return}
- navigator.storage?.persist?.().catch(()=>{});await carrega();for(const m of await todos('misc'))if(m.id.startsWith('mini-'))minis.set(m.id.slice(5),m.m);history.replaceState({v:'lista',n:0},'');mostra();avisaEstado();
+ navigator.storage?.persist?.().catch(()=>{});await carrega();for(const m of await todos('misc'))if(m.id.startsWith('mini-'))minis.set(m.id.slice(5),m.m);history.replaceState({v:'lista',n:0},'');mostra();avisaEstado();if(podeEntrar()&&!quem()&&cfg.tecnicos.length)perguntaQuem();
  if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha)return;if(vista==='lista'&&!dlg.open&&!busca)location.reload();else $('#recarrega').hidden=false});navigator.serviceWorker.register('sw.js').then(g=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)g.update().catch(()=>{})})).catch(()=>{})}
  sb.auth.onAuthStateChange((ev,s)=>{sessao=s;setTimeout(()=>s?sincroniza():avisaEstado(),0)});
  addEventListener('pointerup',()=>setTimeout(autoBaixa,1500),{once:true});agendaPasta(8000)})();

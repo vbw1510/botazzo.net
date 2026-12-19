@@ -61,7 +61,7 @@ async function sincroniza(){
     const l=await um(LOJA[x.tipo],x.id);if(l&&(l.alterado||0)>=x.alterado)continue;
     const r={...x.dados,id:x.id,alterado:x.alterado,apagada:x.apagada};
     if(x.tipo==='foto'){r.enviado=true;if(l?.data)r.data=l.data}
-    if(x.tipo==='config'&&l)r.next=Math.max(r.next||1,l.next||1);
+    if(x.id==='config'&&l)r.next=Math.max(r.next||1,l.next||1);
     await por(LOJA[x.tipo],r);await tirar('fila',x.id);novos.push(x)}
    if(data.length<500)break}
   loc.set('cursor',max);
@@ -77,4 +77,4 @@ async function comImagem(f){
  const r={...(await um('fotos',f.id)||f),data:await urlDe(data)};await por('fotos',r);return r}
 const fotosDe=async os=>Promise.all((await todos('fotos')).filter(f=>f.os===os&&!f.apagada).sort((a,b)=>(a.criado||0)-(b.criado||0)).map(comImagem));
 
-async function limpaAparelho(){for(const s of ['os','fotos','cfg','fila','misc'])await tx(s,'readwrite',o=>o.clear());for(const k of ['conta','cursor','mudou','local','backup'])loc.set(k,null)}
+async function limpaAparelho(){for(const s of ['os','fotos','cfg','fila','misc'])await tx(s,'readwrite',o=>o.clear());for(const k of ['conta','cursor','mudou','local','backup','quem','tec'])loc.set(k,null)}

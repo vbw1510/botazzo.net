@@ -5,7 +5,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const n4=n=>String(n).padStart(4,'0');
 const br=s=>s?String(s).split('-').reverse().join('/'):'';
 const quando=ms=>ms?new Date(ms).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
-const termos=cfg=>cfg.termos.replaceAll('{prazo}',cfg.prazo||120).split('\n').map(x=>x.trim()).filter(Boolean);
+const termos=cfg=>cfg.termos.split('\n').filter(x=>cent(cfg.taxa)||!x.includes('{taxa}')).join('\n').replaceAll('{prazo}',cfg.prazo||120).replaceAll('{taxa}',reais(cent(cfg.taxa))).split('\n').map(x=>x.trim()).filter(Boolean);
 
 function folha(cfg,o,t,num){
  const f=(l,v,x=1)=>`<div class="f" style="flex:${x}"><i>${l}</i><u>${esc(v)}</u></div>`;
@@ -26,13 +26,14 @@ function folha(cfg,o,t,num){
  <div class="ln">${f('Endereço',o.end,2)}${f('CPF/RG',o.doc)}</div>
  <div class="ln">${f('Aparelho, marca, modelo e cor',ap)}</div>
  <div class="ln">${f('Nº de série / IMEI',o.serie,1.5)}${f('Senha',o.senha)}${f('Técnico',o.tecnico)}</div>
- ${cx('Defeito relatado:',o.defeito,11)}
+ <div class="ln">${f('Serviço combinado',b?'':o.orc.map(i=>i.d).filter(Boolean).join(', '),2)}${f('Valor R$',b?'':o.valor||'a definir')}${f('Previsão',b?'':br(o.prev))}</div>
+ ${cx('Defeito relatado:',o.defeito,10)}
  <div style="margin-top:1.4mm"><b>Veio junto:</b> ${ac('veio')}${q(o.veio?.nenhum,'Só o aparelho')}${outro}</div>
  <div class="cols">${tab(itens.slice(0,met))}${tab(itens.slice(met))}</div>
  <p style="margin-top:.4mm">D = defeito. N/T = não testado.${b?' &nbsp; '+q(false,'Recebido sem testar'):''}</p>
  <div style="margin-top:.8mm"><b>Sinais na entrada:</b> ${sinais}</div>
  ${cx('Detalhes do estado:',estado,9)}
- <p>Li as condições da via do cliente, confirmo os dados, o estado do aparelho e os acessórios acima, e autorizo a análise técnica.</p>
+ <p>Li as condições da via do cliente, confirmo os dados, o estado e os acessórios acima, autorizo a análise técnica e aprovo o valor escrito acima. Sem valor, aguardo o orçamento.</p>
  <div class="sig" style="margin-top:0"><div>${img(o.assEntrada)}Assinatura do cliente na entrada</div><div>Recebido por</div></div>
  <div class="out"><b>Saída</b> &nbsp; Devolvido: ${ac('voltou')}</div>
  <div class="ln">${f('Serviço feito',o.servico)}</div>
@@ -43,12 +44,12 @@ function folha(cfg,o,t,num){
  <div class="v2">
  <div class="hd"><div><img class="lg" src="${LOGO}" alt="${esc(cfg.nome)}"><br>${esc(cfg.ramo)}<br>${esc([cfg.end,cfg.fone&&'WhatsApp '+cfg.fone].filter(Boolean).join(' | '))}<br>${esc([cfg.email,cfg.site].filter(Boolean).join(' | '))}</div><div>Via do cliente<br><span class="num">Nº ${no}</span><br>Entrada: ${dt}</div></div>
  <div class="ln">${f('Cliente',o.nome)}${f('Aparelho',ap,1.3)}</div>
- <div class="ln">${f('Defeito',o.defeito)}</div>
+ <div class="ln">${f('Defeito',o.defeito,2)}${f('Valor R$',b?'':o.valor||'a definir')}</div>
  <div style="margin-top:1.4mm"><b>Veio junto:</b> ${ac('veio')}${q(o.veio?.nenhum,'Só o aparelho')}${outro}</div>
  <div style="margin-top:1mm"><b>Sinais na entrada:</b> ${sinais}</div>
  ${cx('Detalhes do estado:',estado,9)}
- <ol>${termos(cfg).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
- <div class="ln">${f('Serviço feito',o.servico,2.4)}${f('Valor R$',o.valor,.8)}${f('Garantia',gar,.9)}${f('Saída',br(o.saida),.8)}</div>
+ <ol class="${termos(cfg).length>7?'mi':''}">${termos(cfg).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+ <div class="ln">${f('Serviço feito',o.servico,2.4)}${f('Total R$',o.valor,.8)}${f('Garantia',gar,.9)}${f('Saída',br(o.saida),.8)}</div>
  <div class="sig"><div>Responsável pela ${esc(cfg.nome)}</div></div></div></div>`}
 
 /* ---------- PDFs para o cliente ---------- */
@@ -89,12 +90,22 @@ function papel(cfg,titulo,num,linhas,k=1){
 /* Ordem de serviço em até 2 páginas: dados, condições, fotos e, por último, assinatura.
    Nunca inclui a senha do aparelho nem as anotações internas. */
 const DECL={entrada:'Li as condições do serviço, confirmo os dados, o estado do aparelho e os acessórios descritos nesta ordem, e autorizo a análise técnica.',saida:'Recebi o aparelho e os acessórios e conferi o estado na saída.'};
-function pdfOS(cfg,o,fotos){let p;for(const k of [1,.93,.86,.8,.74,.68]){p=montaOS(cfg,o,fotos,k);if(p.ok)break}return p.fim()}
+const declEntrada=o=>`Li as condições do serviço, confirmo os dados, o estado do aparelho e os acessórios descritos nesta ordem, e autorizo a análise técnica.${o.semTeste?' O aparelho foi recebido sem testar.':''} ${total(o)?`Aprovo o serviço e o valor de ${rs(total(o))} descritos nesta ordem.`:'O valor será informado em orçamento, e o conserto só começa com a minha aprovação.'}`;
+/* Serviços, peças, total, aprovação e pagamentos */
+function quadroValor(p,o,garantia){const {d,L,W,m}=p;
+ if(!total(o)){p.destaque('Valor do serviço',o.status==='Devolvido sem conserto'?'Sem cobrança':'A definir. O orçamento será enviado para aprovação antes do conserto.');if(!recebido(o))return p.campos([['Previsão de entrega',br(o.prev)]])}
+ else{const X=L+W-3,lin=(a,b,c,o2={})=>{const l=p.parte(b,W-70,9.6,o2.b).length,h=m(2.6)+l*p.alt(9.6);p.cabe(h+m(1));p.txt(a,{t:9,c:CINZA,x:L+3,y:p.y+m(1.1),w:24});p.txt(b,{t:9.6,b:o2.b,x:L+27,y:p.y+m(1),w:W-70});p.txt(c,{t:9.6,b:1,x:X,y:p.y+m(1),w:40,al:'right'});p.y+=h;d.setDrawColor(...LINHA).setLineWidth(.2).line(L,p.y,L+W,p.y)};
+  for(const i of o.orc)lin(i.t,i.d||'Sem descrição',rs(i.v||0));if(o.desc)lin('Desconto','',rs(-o.desc));
+  p.cabe(m(9));d.setFillColor(...CLARO).rect(L,p.y,W,m(7.4),'F');p.txt('Total',{t:11,b:1,x:L+3,y:p.y+m(1.8)});p.txt(rs(total(o)),{t:12,b:1,c:AZUL,x:X,y:p.y+m(1.6),w:60,al:'right'});p.y+=m(10)}
+ const pg=pagos(o).map(x=>`${rs(x.v)} em ${x.f}, ${quando(x.em)}`).join('; ');
+ if(garantia)return p.campos([['Pagamento',situPg(o)+(pg?` (${formasDe(o)})`:'')]]);
+ p.campos([['Aprovação do cliente',total(o)?situOrc(o)+(aprovado(o)?`, ${o.aprov.como.toLowerCase()}, ${quando(o.aprov.em)}`:''):'',1.5],['Pagamento',situPg(o),1.2],['Previsão de entrega',br(o.prev)]]);if(pg)p.campos([['Pagamentos recebidos',pg]])}
+function pdfOS(cfg,o,fotos){let p,bom;for(const k of [1,.95,.9,.86,.8,.74,.68]){p=montaOS(cfg,o,fotos,k);if(p.ok){bom??=p;if(p.inteira)return p.fim()}if(bom&&k<=.86)return bom.fim()}return p.fim()}
 function montaOS(cfg,o,fotos,k){
  const saiu=!!(o.saida||o.assSaida),p=papel(cfg,saiu?'Ordem de serviço, entrada e saída':'Ordem de serviço de entrada',o.num,`Entrada: ${br(o.data)}  |  Situação: ${o.status||'Recebido'}`,k),{d,L,W,m}=p;
  p.y+=m(2.6);p.txt(saiu?'Registro da entrada e da saída do aparelho. A garantia é dada em termo próprio.':'Comprovante de entrada do aparelho para análise. Este documento não é termo de garantia.',{t:9,c:CINZA});
  p.titulo('Cliente');p.campos([['Nome',o.nome,1.5],['Telefone',o.fone],['CPF ou RG',o.doc]],1);p.campos([['Endereço',o.end]],1);
- p.titulo('Aparelho');p.campos([['Tipo',o.tipo],['Marca',o.marca,1.2],['Modelo',o.modelo,1.3],['Cor',o.cor]],1);p.campos([['Nº de série / IMEI',o.serie,1.3],['Técnico responsável',o.tecnico]],1);
+ p.titulo('Aparelho');p.campos([['Tipo',o.tipo],['Marca',o.marca,1.2],['Modelo',o.modelo,1.3],['Cor',o.cor]],1);p.campos([['Nº de série / IMEI',o.serie,1.3],['Técnico responsável',o.tecnico]],1);p.campos([['Como foi recebido',o.local],['Dados do aparelho',o.dados],['Retorno de garantia da ordem',o.retorno]]);
  p.destaque('Problema relatado pelo cliente',o.defeito||'Não informado');
  p.titulo('Como o aparelho chegou');
  if(o.semTeste){p.txt('Recebido sem testar: o problema acima é o relato do cliente e ainda será verificado na análise.',{t:9.5,b:1});p.y+=m(2)}
@@ -107,13 +118,15 @@ function montaOS(cfg,o,fotos,k){
  const COR={ok:[23,120,62],def:[190,36,28],nt:CINZA},cw=(W-8)/2;
  for(let i=0;i<ck.length;i+=2){p.cabe(m(6));ck.slice(i,i+2).forEach((it,j)=>{const x=L+j*(cw+8),c=o.check[it],v=(q,xx)=>p.txt(NOMES[c[q]]||'-',{t:8.8,b:1,c:COR[c[q]]||CINZA,x:xx,y:p.y,w:30,al:'right'});p.txt(it,{t:9.2,x,y:p.y,w:cw-44});if(sai)v('e',x+cw-23);v(sai?'s':'e',x+cw);d.setDrawColor(...LINHA).setLineWidth(.2).line(x,p.y+m(4.7),x+cw,p.y+m(4.7))});p.y+=m(5.7)}
  if(sai)p.txt('Em cada item: primeiro como entrou, depois como saiu.',{t:8.3,c:CINZA});
- if(o.servico||saiu){p.titulo('Serviço e entrega');p.destaque('Serviço feito e peças trocadas',o.servico||'Não informado');p.campos([['Valor',o.valor&&'R$ '+o.valor],['Pagamento',o.pago],['Garantia',o.garantia&&o.garantia+' dias'],['Data de saída',br(o.saida)]],1);p.etiquetas('Devolvido',o.acs.filter(i=>o.voltou?.[i]),1)}
+ if(o.laudo)p.destaque('Diagnóstico do técnico',o.laudo);
+ p.titulo(total(o)?'Serviço e valor':'Valor');quadroValor(p,o);
+ if(o.servico||saiu){p.titulo('Entrega');p.destaque('Serviço feito e peças trocadas',o.servico||'Não informado');p.campos([['Garantia',o.garantia&&o.garantia+' dias'],['Data de saída',br(o.saida)]],1);p.etiquetas('Devolvido',o.acs.filter(i=>o.voltou?.[i]),1)}
  /* Última página: condições, fotos e assinatura no rodapé */
- if(d.getNumberOfPages()===1)p.nova();
+ p.inteira=d.getNumberOfPages()===1;if(p.inteira)p.nova();
  const cond=o.assEntrada?.cond||termos(cfg);p.titulo('Condições do serviço');p.lista(cond,9);
  /* Assinatura antiga, feita sem ler as condições na tela, mantém a frase que foi mostrada na época */
- const frase=o.assEntrada&&!o.assEntrada.cond?'Confirmo os dados, o estado do aparelho e os acessórios marcados nesta ordem, e autorizo a análise técnica.':DECL.entrada;
- const decl=(o.assSaida?'Na entrada: ':'')+frase+(o.assSaida?' Na retirada: '+DECL.saida:''),ha=m(14)+p.parte(decl,W,9).length*p.alt(9)+30;
+ const frase=o.assEntrada?.decl?o.assEntrada.decl:o.assEntrada&&!o.assEntrada.cond?'Confirmo os dados, o estado do aparelho e os acessórios marcados nesta ordem, e autorizo a análise técnica.':o.assEntrada?DECL.entrada:declEntrada(o);
+ const decl=(o.assSaida?'Na entrada: ':'')+frase+(o.aprov?.img?` No orçamento: ${o.aprov.decl}`:'')+(o.assSaida?' Na retirada: '+(o.assSaida.decl||DECL.saida):''),ha=m(14)+p.parte(decl,W,9).length*p.alt(9)+30;
  const todas=fotos.filter(f=>/^data:image\/jpeg/.test(f.data||'')),fs=todas.slice(0,12);let ok=true;
  if(fs.length){p.titulo('Fotos do aparelho');const H=p.FIM-ha-p.y-(todas.length>12?5:0);let melhor={v:0};
   for(let n=2;n<=6;n++){const li=Math.ceil(fs.length/n),w=(W-3*(n-1))/n,h=Math.min(86,H/li-5.5),v=Math.min(w/.75,h);if(v>melhor.v+.5)melhor={v,n,w,h}}
@@ -122,17 +135,18 @@ function montaOS(cfg,o,fotos,k){
    if(todas.length>12)p.txt(`Mais ${todas.length-12} foto(s) guardada(s) com a loja.`,{t:8.5,c:CINZA})}}
  if(p.y+ha>p.FIM+.5){ok=false;p.nova()}
  p.y=Math.min(Math.max(p.y,p.FIM-ha-(fs.length?0:40)),p.FIM-ha);p.titulo(o.assSaida?'Assinaturas':'Assinatura');p.txt(decl,{t:9});p.y+=2;
- p.assina(o.assEntrada,o.assEntrada?'Cliente, na entrada':'Assinatura do cliente',o.nome,L,84);if(o.assSaida)p.assina(o.assSaida,'Cliente, na retirada',o.nome,L+98,84);
+ const as=[[o.assEntrada,o.assEntrada?'Cliente, na entrada':'Assinatura do cliente'],...(o.aprov?.img?[[o.aprov,'Cliente, no orçamento']]:[]),...(o.assSaida?[[o.assSaida,'Cliente, na retirada']]:[])],lw=as.length>2?56:84;as.forEach(([a,t],i)=>p.assina(a,t,o.nome,L+i*(lw+(as.length>2?7:14)),lw));
  p.ok=ok&&d.getNumberOfPages()<=2;return p}
 
 /* Termo de garantia: só quando há serviço, data de saída e prazo */
 const faltaGarantia=o=>[!o.nome&&'nome do cliente',!o.servico&&'serviço feito',!o.saida&&'data de saída',!(parseInt(o.garantia,10)>0)&&'dias de garantia'].filter(Boolean);
-function pdfGarantia(cfg,o){
- const dias=parseInt(o.garantia,10),ate=somaDias(o.saida,dias),p=papel(cfg,'Termo de garantia',o.num,`Referente à ordem de serviço Nº ${n4(o.num)}`),{d,L,W}=p;
+function pdfGarantia(cfg,o){let p;for(const k of [1,.93,.86,.8]){p=montaGarantia(cfg,o,k);if(p.d.getNumberOfPages()===1)break}return p.fim()}
+function montaGarantia(cfg,o,k){
+ const dias=parseInt(o.garantia,10),ate=somaDias(o.saida,dias),p=papel(cfg,'Termo de garantia',o.num,`Referente à ordem de serviço Nº ${n4(o.num)}`,k),{d,L,W}=p;
  p.y+=6;d.setFillColor(...AZUL).roundedRect(L,p.y,W,27,2.5,2.5,'F');p.txt('Garantia do serviço',{t:10,c:[255,255,255],x:L+8,y:p.y+5});p.txt(`${dias} dias`,{t:25,b:1,c:[255,255,255],x:L+8,y:p.y+11});p.txt('Válida até',{t:10,c:[255,255,255],x:L+W-8,y:p.y+5,al:'right'});p.txt(br(ate),{t:25,b:1,c:[255,255,255],x:L+W-8,y:p.y+11,al:'right'});p.y+=28;
  p.titulo('Cliente e aparelho');p.campos([['Cliente',o.nome,1.4],['Telefone',o.fone]]);p.campos([['Aparelho',o.tipo],['Marca, modelo e cor',nomeAp(o),1.6],['Nº de série / IMEI',o.serie,1.2]]);
- p.titulo('Serviço garantido');p.destaque('Serviço feito e peças trocadas',o.servico);p.campos([['Data de entrega',br(o.saida)],['Valor',o.valor&&'R$ '+o.valor],['Pagamento',o.valor&&o.pago]]);
+ p.titulo('Serviço garantido');p.destaque('Serviço feito e peças trocadas',o.servico);p.campos([['Data de entrega',br(o.saida)],['Técnico',o.tecnico],['Ordem de serviço','Nº '+n4(o.num)]]);if(total(o)){p.titulo('Valor');quadroValor(p,o,true)}
  p.titulo('Condições da garantia');p.lista(String(cfg.tgarantia).replaceAll('{dias}',dias).replaceAll('{fone}',cfg.fone).split('\n').map(x=>x.trim()).filter(Boolean),9.6);
- p.cabe(38);p.y+=8;if(o.assSaida)p.assina(o.assSaida,'Cliente, na retirada',o.nome,L,84);p.assina(null,'Responsável pelo serviço',o.tecnico||cfg.nome,L+98,84);p.y+=28;return p.fim()}
+ p.cabe(38);p.y+=8;if(o.assSaida)p.assina(o.assSaida,'Cliente, na retirada',o.nome,L,84);p.assina(null,'Responsável pelo serviço',o.tecnico||cfg.nome,L+98,84);p.y+=28;return p}
 const nomeGarantia=o=>nomePdf(o).replace(/^OS-/,'GARANTIA-');
 const nomePdf=o=>`OS-${n4(o.num)}-${String(o.nome||'sem nome').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)}.pdf`;
