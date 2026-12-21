@@ -5,7 +5,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const n4=n=>String(n).padStart(4,'0');
 const br=s=>s?String(s).split('-').reverse().join('/'):'';
 const quando=ms=>ms?new Date(ms).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
-const termos=cfg=>cfg.termos.split('\n').filter(x=>cent(cfg.taxa)||!x.includes('{taxa}')).join('\n').replaceAll('{prazo}',cfg.prazo||120).replaceAll('{taxa}',reais(cent(cfg.taxa))).split('\n').map(x=>x.trim()).filter(Boolean);
+const tipoTxt=o=>o.tipo==='Outro'&&String(o.tipoOutro||'').trim()?'Outro: '+o.tipoOutro.trim():o.tipo;
+const termos=cfg=>cfg.termos.replace(/vale por \d+ dias/g,'vale por {validade} dias').replaceAll('{validade}',cfg.valOrc||10).split('\n').filter(x=>cent(cfg.taxa)||!x.includes('{taxa}')).join('\n').replaceAll('{prazo}',cfg.prazo||120).replaceAll('{taxa}',reais(cent(cfg.taxa))).split('\n').map(x=>x.trim()).filter(Boolean);
 
 function folha(cfg,o,t,num){
  const f=(l,v,x=1)=>`<div class="f" style="flex:${x}"><i>${l}</i><u>${esc(v)}</u></div>`;
@@ -15,7 +16,7 @@ function folha(cfg,o,t,num){
  const itens=(b?[...t.ck,'','']:[...t.ck]).slice(0,12),acs=t.ac.slice(0,8),met=Math.ceil(itens.length/2);
  const tab=l=>`<table><tr><th>Item</th><th colspan="3">Entrada</th><th colspan="3">Saída</th></tr>${l.map(i=>`<tr><td>${esc(i)}</td>${['e','s'].map(k=>['ok','def','nt'].map((s,n)=>`<td><span class="q" style="margin-right:.6mm">${o.check?.[i]?.[k]===s?'X':''}</span>${['OK','D','N/T'][n]}</td>`).join('')).join('')}</tr>`).join('')}</table>`;
  const ac=g=>acs.map(i=>q(o[g]?.[i],i)).join('');
- const ap=b?(t.n==='Outro'?'':t.n+': '):[o.tipo==='Outro'?'':o.tipo,nomeAp(o)].filter(Boolean).join(': ');
+ const ap=b?(t.n==='Outro'?'':t.n+': '):[o.tipo==='Outro'?(o.tipoOutro||''):o.tipo,nomeAp(o)].filter(Boolean).join(': ');
  const outro=o.acOutro?esc(o.acOutro):b?'<span class="bx">Outro: ______________________</span>':'';
  const sinais=SINAIS.map(i=>q(o.sinais?.[i],i)).join(''),estado=[o.semTeste?'Recebido sem testar.':'',o.estado].filter(Boolean).join(' ');
  const gar=b?'90 dias':(o.garantia??'')===''?'':o.garantia+' dias';
@@ -105,7 +106,7 @@ function montaOS(cfg,o,fotos,k){
  const saiu=!!(o.saida||o.assSaida),p=papel(cfg,(saiu?'Ordem de serviço, entrada e saída':'Ordem de serviço de entrada'),o.num,`Entrada: ${br(o.data)}  |  Situação: ${o.status||'Recebido'}`,k),{d,L,W,m}=p;
  p.y+=m(2.6);p.txt(saiu?'Registro da entrada e da saída do aparelho. A garantia é dada em termo próprio.':'Comprovante de entrada do aparelho para análise. Este documento não é termo de garantia.',{t:9,c:CINZA});
  p.titulo('Cliente');p.campos([['Nome',o.nome,1.5],['Telefone',o.fone],['CPF ou RG',o.doc]],1);p.campos([['Endereço',o.end,1.6],['E-mail',o.email]],1);
- p.titulo('Aparelho');p.campos([['Tipo',o.tipo],['Marca',o.marca,1.2],['Modelo',o.modelo,1.3],['Cor',o.cor]],1);p.campos([['Nº de série / IMEI',o.serie,1.3],['Técnico responsável',o.tecnico]],1);p.campos([['Como foi recebido',o.local],['Dados do aparelho',o.dados],...(o.retId?[]:[['Retorno de garantia da ordem',o.retorno]])]);if(o.retId){const x=originalDe(o);p.campos([['Retorno de garantia','Ordem Nº '+o.retorno],['Serviço anterior',x?.servico,1.6],['Coberto pela garantia',o.cob||'Em análise',1.2]])}
+ p.titulo('Aparelho');p.campos([['Tipo',tipoTxt(o)],['Marca',o.marca,1.2],['Modelo',o.modelo,1.3],['Cor',o.cor]],1);p.campos([['Nº de série / IMEI',o.serie,1.3],['Técnico responsável',o.tecnico]],1);p.campos([['Como foi recebido',o.local],['Dados do aparelho',o.dados],...(o.retId?[]:[['Retorno de garantia da ordem',o.retorno]])]);if(o.retId){const x=originalDe(o);p.campos([['Retorno de garantia','Ordem Nº '+o.retorno],['Serviço anterior',x?.servico,1.6],['Coberto pela garantia',o.cob||'Em análise',1.2]])}
  p.destaque('Problema relatado pelo cliente',o.defeito||'Não informado');
  p.titulo('Como o aparelho chegou');
  if(o.semTeste){p.txt('Recebido sem testar: o problema acima é o relato do cliente e ainda será verificado na análise.',{t:9.5,b:1});p.y+=m(2)}
@@ -144,7 +145,7 @@ function pdfGarantia(cfg,o){let p;for(const k of [1,.93,.86,.8]){p=montaGarantia
 function montaGarantia(cfg,o,k){
  const dias=parseInt(o.garantia,10),ate=somaDias(o.saida,dias),p=papel(cfg,'Termo de garantia',o.num,`Referente à ordem de serviço Nº ${n4(o.num)}`,k),{d,L,W}=p;
  p.y+=6;d.setFillColor(...AZUL).roundedRect(L,p.y,W,27,2.5,2.5,'F');p.txt('Garantia do serviço',{t:10,c:[255,255,255],x:L+8,y:p.y+5});p.txt(`${dias} dias`,{t:25,b:1,c:[255,255,255],x:L+8,y:p.y+11});p.txt('Válida até',{t:10,c:[255,255,255],x:L+W-8,y:p.y+5,al:'right'});p.txt(br(ate),{t:25,b:1,c:[255,255,255],x:L+W-8,y:p.y+11,al:'right'});p.y+=28;
- p.titulo('Cliente e aparelho');p.campos([['Cliente',o.nome,1.4],['Telefone',o.fone]]);p.campos([['Aparelho',o.tipo],['Marca, modelo e cor',nomeAp(o),1.6],['Nº de série / IMEI',o.serie,1.2]]);
+ p.titulo('Cliente e aparelho');p.campos([['Cliente',o.nome,1.4],['Telefone',o.fone]]);p.campos([['Aparelho',tipoTxt(o)],['Marca, modelo e cor',nomeAp(o),1.6],['Nº de série / IMEI',o.serie,1.2]]);
  p.titulo('Serviço garantido');p.destaque('Serviço feito e peças trocadas',o.servico);p.campos([['Data de entrega',br(o.saida)],['Técnico',o.tecnico],['Ordem de serviço','Nº '+n4(o.num)]]);if(total(o)){p.titulo('Valor');quadroValor(p,o,true)}
  p.titulo('Condições da garantia');p.lista(String(cfg.tgarantia).replaceAll('{dias}',dias).replaceAll('{fone}',cfg.fone).split('\n').map(x=>x.trim()).filter(Boolean),9.6);
  p.cabe(38);p.y+=8;if(o.assSaida)p.assina(o.assSaida,'Cliente, na retirada',o.nome,L,84);p.assina(null,'Responsável pelo serviço',o.tecnico||cfg.nome,L+98,84);p.y+=28;return p}
