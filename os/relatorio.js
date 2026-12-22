@@ -13,7 +13,7 @@ function numeros(l,a,b){const den=x=>x>=a&&x<b,saiu=o=>den(dtMs(o.saida))&&fecha
  const ent=l.filter(o=>den(dtMs(o.data))),ok=l.filter(o=>saiu(o)&&o.status==='Entregue'),dev=l.filter(o=>saiu(o)&&o.status==='Devolvido sem conserto'),
  rec=l.filter(o=>o.aprov?.ok===false&&den(o.aprov.em)),pg=l.flatMap(o=>pagos(o).filter(p=>den(p.em)).map(p=>({...p,o}))),vend=ok.filter(o=>total(o)>0);
  return {ent,ok,dev,rec,pg,vend,receb:pg.reduce((t,p)=>t+p.v,0),vendido:vend.reduce((t,o)=>t+total(o),0),garantia:ent.filter(o=>o.retId).length}}
-function relatorio(){document.title='OS Botazzo.Net';const [a,b]=perRel(),todas=vivas(),tipos=[...new Set(todas.map(grupoTipo))].sort(),l=relT?todas.filter(o=>grupoTipo(o)===relT):todas,N=numeros(l,a,b);
+function relatorio(){document.title='OS Botazzo.Net';const [a,b]=perRel(),todas=vivas(),tipos=listaTipos(todas),l=relT?todas.filter(o=>tipoCasa(o,relT)):todas,N=numeros(l,a,b);
  const mv=movs.filter(m=>!m.apagada&&m.em>=a&&m.em<b),saidas=relT?0:mv.filter(m=>m.t==='saida').reduce((t,m)=>t+m.v,0),outras=relT?0:mv.filter(m=>m.t!=='saida').reduce((t,m)=>t+m.v,0),abertas=l.filter(o=>!fechada(o)),aRec=l.filter(o=>fechada(o)&&saldo(o)>0).reduce((t,o)=>t+saldo(o),0);
  const meses=new Set(todas.flatMap(o=>[o.data,o.saida].filter(Boolean).map(x=>x.slice(0,7))));
  const linhasPor=(chave,rot)=>{const g={};for(const o of l){const k=chave(o)||'Sem '+rot;g[k]??=[];g[k].push(o)}return Object.entries(g).map(([k,os])=>{const n=numeros(os,a,b);return {k,n}}).filter(x=>x.n.ent.length||x.n.ok.length||x.n.dev.length||x.n.receb).sort((x,y)=>y.n.receb-x.n.receb||y.n.ent.length-x.n.ent.length)};
@@ -35,6 +35,6 @@ function relatorio(){document.title='OS Botazzo.Net';const [a,b]=perRel(),todas=
  <section><h2>Últimos 12 meses</h2><p class="dica"><span class="cor e"></span> recebido &nbsp; <span class="cor s"></span> saídas</p>${ult.map(x=>`<button class="mes" data-relp="${x.k}"><span>${x.r}</span><span class="bars">${x.e?`<i class="e" style="width:${x.e/mx*100}%"></i>`:''}${x.s?`<i class="s" style="width:${x.s/mx*100}%"></i>`:''}</span><span class="v"><b>${esc(rs(x.e-x.s))}</b><small>${x.ent} entraram, ${x.ok} entregues</small></span></button>`).join('')}</section>
  <div class="row"><button id="rel-csv">Baixar planilha das ordens do período</button></div>
  ${!todas.length?'':N.ent.length+N.ok.length+N.dev.length===0?'<p class="qtd">Nenhuma ordem neste período.</p>':''}`}
-function csvRel(){const [a,b]=perRel(),l=vivas().filter(o=>(!relT||grupoTipo(o)===relT)&&([dtMs(o.data),dtMs(o.saida)].some(x=>x>=a&&x<b)||pagos(o).some(p=>p.em>=a&&p.em<b)));
+function csvRel(){const [a,b]=perRel(),l=vivas().filter(o=>tipoCasa(o,relT)&&([dtMs(o.data),dtMs(o.saida)].some(x=>x>=a&&x<b)||pagos(o).some(p=>p.em>=a&&p.em<b)));
  const c=v=>{let t=String(v??'');if(/^[=+\-@\t]/.test(t)&&!/^-?[\d.,]+$/.test(t))t="'"+t;return `"${t.replace(/"/g,'""')}"`};
  return '\ufeff'+[['Ordem','Entrada','Saída','Situação','Cliente','Telefone','Tipo','Aparelho','Técnico','Serviço','Total','Recebido','Falta','Formas'],...l.sort((x,y)=>x.num-y.num).map(o=>[n4(o.num),br(o.data),br(o.saida),o.status,o.nome,o.fone,grupoTipo(o),nomeAp(o),o.tecnico,o.servico||o.orc.map(i=>i.d).join(', '),reais(total(o)),reais(recebido(o)),reais(Math.max(0,saldo(o))),formasDe(o)])].map(r=>r.map(c).join(';')).join('\r\n')}
