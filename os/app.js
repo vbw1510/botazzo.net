@@ -40,9 +40,9 @@ Faça cópia dos seus dados antes do conserto: alguns reparos podem exigir apaga
 O aparelho é entregue ao cliente ou a quem ele autorizar. Retire em até {prazo} dias após o aviso. Depois disso, a loja poderá notificar você e tomar as medidas legais para dar destino ao aparelho e cobrar o que for devido.`};
 
 /* ===== Estado e utilidades ===== */
-const VERSAO='7';
+const VERSAO='8';
 const $=q=>document.querySelector(q),app=$('#app'),dlg=$('#dlg');
-let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',tecF='',movs=[],cxP='hoje',sess=null;
+let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',tecF='',tipoF='',movs=[],cxP='hoje',sess=null;
 const hoje=()=>{const d=new Date;return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -85,7 +85,7 @@ const abre=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
 
 /* ===== Lista ===== */
 const textoDe=o=>norm([n4(o.num),o.num,o.nome,o.fone,o.email,o.doc,o.end,o.tipo,o.tipoOutro,nomeAp(o),o.serie,o.defeito,o.estado,o.acOutro,...o.acs.filter(i=>o.veio[i]),...Object.keys(o.sinais).filter(i=>o.sinais[i]),o.servico,o.laudo,...o.orc.map(i=>i.d),formasDe(o),situPg(o),o.notas,o.tecnico,o.status,br(o.data),br(o.saida),o.valor].join(' '));
-const passa=o=>{if(tecF&&o.tecnico!==tecF)return false;if(!busca)return casa(o,filtro);
+const passa=o=>{if(tecF&&o.tecnico!==tecF)return false;if(tipoF&&tipoTxt(o)!==tipoF)return false;if(!busca)return casa(o,filtro);
  const t=textoDe(o),d=soNum(busca),so=d.length>3&&!/[a-z]/i.test(busca);
  return norm(busca).split(/\s+/).every(p=>t.includes(p))||(so&&[foneDe(o.fone),soNum(o.doc),soNum(o.serie)].some(n=>n.includes(d)))};
 const DES={cel:'<rect x="15" y="6" width="18" height="36" rx="3"/><path d="M22 37h4"/>',note:'<rect x="10" y="11" width="28" height="19" rx="2"/><path d="M5 36h38"/>',tela:'<rect x="5" y="9" width="38" height="24" rx="2"/><path d="M17 40h14M24 33v7"/>',micro:'<rect x="5" y="11" width="38" height="26" rx="2"/><rect x="10" y="16" width="20" height="16"/><path d="M36 18v1M36 24v1M36 30v1"/>',pc:'<rect x="14" y="6" width="20" height="36" rx="2"/><path d="M19 13h10M19 18h10M24 34v1"/>',outro:'<rect x="11" y="11" width="26" height="26" rx="2"/><path d="M18 18h12v12H18zM17 5v6M24 5v6M31 5v6M17 37v6M24 37v6M31 37v6"/>'};
@@ -100,12 +100,12 @@ function linhas(){const l=vivas().filter(passa).sort((a,b)=>(busca?0:incompleta(
 let fazendoMini=false;async function buscaMinis(l){if(fazendoMini)return;fazendoMini=true;try{const fs=await todos('fotos');
  for(const o of l){if(miniDe(o))continue;let f=fs.filter(x=>x.os===o.id&&!x.apagada).sort((a,b)=>(a.quando!=='entrada')-(b.quando!=='entrada')||a.criado-b.criado)[0];if(!f)continue;f=await comImagem(f);if(!/^data:image\//.test(f.data||''))continue;
   const m=await encolhe(f.data,150,.7);minis.set(o.id,m);await por('misc',{id:'mini-'+o.id,m});const e=document.querySelector(`[data-fig="${CSS.escape(o.id)}"]`);if(e)e.innerHTML=figura(o)}}catch(e){console.warn('mini',e)}fazendoMini=false}
-const abas=v=>`<nav class="abas"><button data-v="lista" ${v==='lista'?'aria-current="page"':''}>Ordens</button><button data-v="clientes" ${v==='clientes'?'aria-current="page"':''}>Clientes</button><button data-v="caixa" ${v==='caixa'?'aria-current="page"':''}>Caixa</button></nav>`;
-function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)).length,cont={};v.forEach(o=>cont[o.num]=(cont[o.num]||0)+1);const rep=Object.keys(cont).filter(n=>cont[n]>1),tecs=[...new Set([...cfg.tecnicos,...v.map(o=>o.tecnico)].filter(Boolean))];
+const abas=v=>`<nav class="abas"><button data-v="lista" ${v==='lista'?'aria-current="page"':''}>Ordens</button><button data-v="clientes" ${v==='clientes'?'aria-current="page"':''}>Clientes</button><button data-v="caixa" ${v==='caixa'?'aria-current="page"':''}>Caixa</button><button data-v="relatorio" ${v==='relatorio'?'aria-current="page"':''}>Relatórios</button></nav>`;
+function lista(){const v=vivas(),c=f=>v.filter(o=>casa(o,f)&&(!tipoF||tipoTxt(o)===tipoF)&&(!tecF||o.tecnico===tecF)).length,cont={};v.forEach(o=>cont[o.num]=(cont[o.num]||0)+1);const rep=Object.keys(cont).filter(n=>cont[n]>1),tecs=[...new Set([...cfg.tecnicos,...v.map(o=>o.tecnico)].filter(Boolean))];
  const fs=['abertas',...(c('incompletas')?['incompletas']:[]),...(c('vencidas')?['vencidas']:[]),...(c('receber')?['receber']:[]),'Pronto','fechadas','todas',...statuses().filter(x=>x!=='Pronto'&&!FIM.includes(x)&&c(x))];if(!fs.includes(filtro))filtro='abertas';
  app.innerHTML=`${abas('lista')}<div class="top"><h1>Ordens de serviço</h1><span id="saved" role="status"></span><button class="pri nova" id="nova">Nova ordem</button></div>
  ${rep.length?`<p class="note bad">Número repetido: ${esc(rep.map(n4).join(', '))}. Abra uma delas e troque o número.</p>`:''}<div id="avisoPasta"></div>
- ${v.length?`<div class="proc"><input id="busca" type="search" aria-label="Buscar" placeholder="Nome, telefone, CPF, aparelho, IMEI, número..." value="${esc(busca)}">${tecs.length>1?`<select id="f-tec" aria-label="Filtrar por técnico"><option value="">Todos os técnicos</option>${tecs.map(x=>`<option ${x===tecF?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>
+ ${v.length?`<div class="proc"><input id="busca" type="search" aria-label="Buscar" placeholder="Nome, telefone, CPF, aparelho, IMEI, número..." value="${esc(busca)}">${(()=>{const ts=[...new Set(v.map(tipoTxt))].sort();if(tipoF&&!ts.includes(tipoF))tipoF='';return ts.length>1?`<select id="f-tipo" aria-label="Filtrar por aparelho"><option value="">Todos os aparelhos</option>${ts.map(x=>`<option ${x===tipoF?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''})()}${tecs.length>1?`<select id="f-tec" aria-label="Filtrar por técnico"><option value="">Todos os técnicos</option>${tecs.map(x=>`<option ${x===tecF?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>
  <div class="chips rola">${fs.map(f=>`<button data-f="${f}" aria-pressed="${f===filtro}">${ROT[f]||f} <i>${c(f)}</i></button>`).join('')}</div><div class="list" id="linhas"></div>`
  :`<div class="empty"><h2>Nenhuma ordem cadastrada</h2><p>Toque em "Nova ordem" para registrar os dados, as fotos e a assinatura do cliente.</p></div>`}`;
  if(v.length)linhas();avisoPasta()}
@@ -354,7 +354,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='f-login')return;e
 
 /* ===== Navegação e eventos ===== */
 const podeEntrar=()=>loc.get('conta')||loc.get('local');
-function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,caixa,clientes,cliente,config,login})[vista]()}
+function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,caixa,clientes,cliente,config,login,relatorio})[vista]()}
 /* O botão Voltar do celular anda por estas telas e só sai do sistema na lista */
 const tela=()=>({v:vista,aba:vista==='config'?aba:'',id:vista==='ficha'?atual?.id:vista==='cliente'?cliId:'',r:rapida});
 function vai(v,a=''){if(v==='lista'){if(history.state?.v&&history.state.v!=='lista')return history.go(-(history.state.n||1));vista='lista';atual=null;return mostra()}
@@ -391,6 +391,7 @@ const C={
  async 'm-ok'(b){const d=$('#m-d').value.trim(),v=cent($('#m-v').value);if(!d||!v)return $('#a-msg').textContent='Preencha a descrição e o valor.';const m={id:'cx-'+uid(),t:b.dataset.tp,d,v,f:$('#m-f').value,q:quem(),em:Date.now()};await grava('config',m);movs.push(m);dlg.close();caixa();agendaPasta()},
  'cli-novo':()=>editaCli(null),'cli-esc':()=>escolhe('os'),'cli-troca'(){atual.cli='';for(const k of DC)atual[k]='';refaz();escolhe('os')},'cli-junta':()=>escolhe('junta'),'n-ok':salvaCli,'ret-ok'(){const o=atual;dlg.close();novaPara(cliDe(o.cli),o)},retorno:async()=>{if(await trava())pedeRetorno()},
  'cli-os':()=>novaPara(cliDe(cliId)),'cli-zap'(){const c=cliDe(cliId);abreZap(c,`${ola(c)}. `)},async 'cli-apaga'(b){if(!certeza(b,'Toque de novo para apagar'))return;await gravaCli({...cliDe(cliId),apagada:true});history.back()},
+ 'rel-csv':()=>baixa(new Blob([csvRel()],{type:'text/csv'}),`ordens-${relP}${relT?'-'+norm(relT).replace(/[^a-z0-9]+/g,'-'):''}-${hoje()}.csv`),
  'msg-pad'(){for(const k of ['msgPronto','msgSit','msgOrc'])cfg[k]=PADRAO[k];config();salvaCfg()},
  'a-limpa':()=>$('#quadro').limpa(),
  async 'p-share'(){try{await navigator.share({files:[pdfPronto],title:pdfPronto.name});dlg.close()}catch(e){if(e.name!=='AbortError')baixa(pdfPronto,pdfPronto.name)}},
@@ -418,6 +419,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if('fecha' in d)dlg.close();
  else if(d.ir){dlg.close();const c=$('#c-'+d.ir);if(!c&&cliDe(atual?.cli))return editaCli(cliDe(atual.cli),'os');c?.focus();c?.scrollIntoView({block:'center'})}
  else if(d.aba)vai('config',d.aba);
+ else if(d.relt!=null){relT=d.relt;relatorio();scrollTo(0,0)}
+ else if(d.relp){relP=d.relp;relatorio();scrollTo(0,0)}
  else if(d.vercli){if(vista==='ficha'&&!await trava())return;cliId=d.vercli;vai('cliente')}
  else if(d.edcli){if(vista==='ficha'&&!await salva())return;editaCli(cliDe(d.edcli),vista==='ficha'?'os':'')}
  else if(d.pega){const c=cliDe(d.pega);if(dlg.open&&dlg.dataset.modo==='junta'){if(certeza(b,`Toque de novo para juntar ${c.nome}`))await juntaCli(d.pega)}else{if(dlg.open)dlg.close();poeCli(c)}}
@@ -439,7 +442,10 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='q-cli')pintaEsc(t.value.trim())
  else if(t.id==='mesmo'){atual.mesmo=t.checked;mudou()}
  else if(t.id==='busca'){busca=t.value.trim();linhas()}
- else if(t.id==='f-tec'){tecF=t.value;linhas()}
+ else if(t.id==='f-tec'){tecF=t.value;lista()}
+ else if(t.id==='f-tipo'){tipoF=t.value;lista()}
+ else if(t.id==='rel-p'){relP=t.value;relatorio()}
+ else if(t.id==='rel-t'){relT=t.value;relatorio()}
  else if(d.od!=null){atual.orc[d.od].d=t.value;mudou()}
  else if(d.ov!=null){atual.orc[d.ov].v=cent(t.value);somaOrc();mudou()}
  else if(d.ot!=null){atual.orc[d.ot].t=t.value;mudou()}
@@ -473,7 +479,7 @@ async function carrega(){oss=(await todos('os')).map(completa);cfg={...structure
 async function migraCfg(){if(cfg.impOk||!(await um('cfg','config')))return;if(!cfg.tipos.some(t=>t.n==='Impressora')){const i=cfg.tipos.findIndex(t=>t.n==='Outro'),x=TIPOS.find(t=>t.n==='Impressora');cfg.tipos=[...cfg.tipos];cfg.tipos.splice(i<0?cfg.tipos.length:i,0,structuredClone(x))}cfg.impOk=true;await salvaCfg()}
 aposSync=async()=>{await migraClientes();await migraCfg()};
 aoMudarEstado=t=>{const e=$('#nuvem');e.textContent=t;e.dataset.e=t==='Sincronizado'?'ok':/Sincronizando|a enviar/.test(t)&&!/Sem/.test(t)?'indo':'ruim'};
-aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!document.activeElement?.matches?.('input,textarea')){usa(completa(o));refaz()}}else if(['caixa','clientes','cliente'].includes(vista)&&!dlg.open&&!document.activeElement?.matches?.('input'))mostra();
+aoReceber=async l=>{await carrega();if(vista==='lista')lista();else if(vista==='ficha'&&!timer&&!dlg.open&&l.some(x=>x.id===atual?.id||x.dados?.os===atual?.id)){const o=oss.find(x=>x.id===atual.id);if(o&&!o.apagada&&!document.activeElement?.matches?.('input,textarea')){usa(completa(o));refaz()}}else if(['caixa','clientes','cliente','relatorio'].includes(vista)&&!dlg.open&&!document.activeElement?.matches?.('input'))mostra();
  if(vista==='ficha'&&atual?.numAuto&&!dlg.open&&vivas().some(x=>x.id!==atual.id&&x.num===+atual.num)){if(temAlgo(atual))salva();else{atual.num=prox();$('#numt').textContent=n4(atual.num)}}agendaPasta()};
 (async()=>{try{idb=await abreBanco()}catch{app.innerHTML='<p class="note bad">Este navegador não deixou gravar dados. Saia da aba anônima e abra no Chrome, Edge ou Safari.</p>';return}
  navigator.storage?.persist?.().catch(()=>{});await carrega();for(const m of await todos('misc'))if(m.id.startsWith('mini-'))minis.set(m.id.slice(5),m.m);history.replaceState({v:'lista',n:0},'');mostra();avisaEstado();if(!loc.get('conta')&&loc.get('local')){migraClientes();migraCfg()}if(podeEntrar()&&!quem()&&cfg.tecnicos.length)perguntaQuem();
