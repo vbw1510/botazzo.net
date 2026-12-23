@@ -161,3 +161,15 @@ table.rel{width:100%;border-collapse:collapse}.rel th,.rel td{padding:8px 6px;bo
 /* ---------- versão 9: ajustes agrupados ---------- */
 details.sub{background:var(--pane);border-radius:8px;margin-bottom:10px}details.sub>summary{padding:6px 16px;font-size:18px;list-style:none}details.sub>summary::-webkit-details-marker{display:none}
 .subc{padding:0 4px 4px}.subc>section{background:var(--bg);margin:0 8px 10px}.subc>p{margin:0 16px 12px}
+
+/* ---------- versão 10: ordem em passos e abas ---------- */
+.passos-os{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0;margin:0 0 16px}.passos-os button{width:100%;flex-direction:column;gap:2px;padding:6px 4px;font-size:13px;font-weight:500;border-radius:8px;min-height:54px;color:var(--mut)}.passos-os b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pane);font-size:14px}
+.passos-os [aria-current] {border-color:#0055ff;color:var(--ink)}.passos-os [aria-current] b{background:#0055ff;color:#fff}.passos-os .feito b{background:var(--ok);color:#fff}
+.tipos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.tipos button{flex-direction:column;gap:4px;min-height:84px;font-weight:500;font-size:15px;padding:8px 4px}.tipos svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tipos [aria-pressed=true]{background:#0055ff;border-color:#0055ff;color:#fff}
+details.mais{margin-top:14px}details.mais summary{font-size:16px;color:var(--blue)}
+.resumo{border:2px solid var(--line);background:var(--bg)}.resumo p{margin:3px 0}.resumo .rsn{font-size:22px;font-weight:700;margin-top:8px}.rs1{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}.st.grande{font-size:17px;padding:5px 14px;border-radius:16px}.resumo small{color:var(--mut)}
+.prox{display:grid;gap:10px;margin:0 0 16px}.gb{min-height:56px;font-size:18px;width:100%}
+.abasf{margin-top:-4px;position:sticky;top:calc(56px + env(safe-area-inset-top));background:var(--bg);z-index:4}
+body[data-vista=ficha] main{font-size:17px}body[data-vista=ficha] section h2{font-size:20px}
+html.grande main,html.grande header,html.grande dialog{zoom:1.18}
+@media(max-width:600px){.abasf button{padding-inline:9px;font-size:15.5px}}

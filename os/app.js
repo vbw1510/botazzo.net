@@ -40,12 +40,12 @@ Faça cópia dos seus dados antes do conserto: alguns reparos podem exigir apaga
 O aparelho é entregue ao cliente ou a quem ele autorizar. Retire em até {prazo} dias após o aviso. Depois disso, a loja poderá notificar você e tomar as medidas legais para dar destino ao aparelho e cobrar o que for devido.`};
 
 /* ===== Estado e utilidades ===== */
-const VERSAO='9';
+const VERSAO='10';
 /* Todos os tipos cadastrados em Ajustes, mais os nomes escritos em "Outro" */
 const listaTipos=l=>{const c=cfg.tipos.map(t=>t.n);return [...c,...[...new Set(l.flatMap(o=>[o.tipo,tipoTxt(o)]))].filter(x=>x&&!c.includes(x)).sort()]};
 const tipoCasa=(o,f)=>!f||o.tipo===f||tipoTxt(o)===f;
 const $=q=>document.querySelector(q),app=$('#app'),dlg=$('#dlg');
-let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',abertos=new Set,tecF='',tipoF='',movs=[],cxP='hoje',sess=null;
+let cfg={...PADRAO},oss=[],vista='lista',atual=null,rapida=false,filtro='abertas',busca='',timer=null,tipoEd=0,pdfPronto=null,aba='',abertos=new Set,passo=1,abaF='resumo',tecF='',tipoF='',movs=[],cxP='hoje',sess=null;
 const hoje=()=>{const d=new Date;return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -133,31 +133,64 @@ function alertas(o){const a=[];
 function pintaAlertas(){const a=[...alertas(atual),...suspeitas(atual)],e=$('#alertas'),l=$('#lembrete');if(e){e.hidden=!a.length;e.textContent='Confira: '+a.join('; ')+'.'}
  if(l){const f=faltaOpc(atual);l.hidden=!f.length||E();l.textContent='Ainda em branco: '+f.join(', ')+'.'}
  for(const [p,ok] of [['nome',String(atual.nome||'').trim().length>1],['fone',foneOk(atual.fone)||foneLegado(atual)]]){const c=$('#c-'+p);if(c){c.closest('label').classList.toggle('falta1',!ok);const m=c.closest('label').querySelector('em');if(m&&p==='fone')m.textContent=!ok&&String(atual.fone||'').trim()?foneErro(atual.fone):'obrigatório'}}}
-function ficha(){const o=atual,R=rapida,tecs=[...new Set(['',...cfg.tecnicos,o.tecnico||''])],tipos=[...new Set([...cfg.tipos.map(t=>t.n),o.tipo])];
- app.innerHTML=`<div class="top"><h1>${R?'Nova ordem':'Ordem'} <span id="numt">${esc(n4(o.num))}</span></h1><span id="saved" role="status"></span></div>
- <p class="note bad" id="alertas" hidden></p><p class="note" id="lembrete" hidden></p>
- ${R?'':`<section class="fase"><div><small>Situação</small><b>${esc(o.status)}</b></div>${fechada(o)?`<div class="row">${o.status==='Entregue'?'<button class="pri" id="retorno">Retorno de garantia</button>':''}<button id="reabrir">Reabrir ordem</button></div>`:'<button class="pri" id="entregar">Entregar e fechar</button>'}</section>`}${E()?'<p class="note">Entrada assinada pelo cliente. Para proteger a assinatura, os dados da entrada ficaram travados.</p>':''}
- ${R?'':`<section><div class="g">${campo('Número','num','w3 m6','type="number" min="1" inputmode="numeric"')}${campo('Data de entrada','data','w3 m6','type="date"')}${sel('Situação','status',[...new Set([...statuses(),o.status])])}<div class="w3" style="align-self:end"><button id="zap" style="width:100%">Avisar no WhatsApp</button></div></div>${o.avisos?.length?`<p style="margin-bottom:0">Avisos abertos no WhatsApp: ${esc(o.avisos.map(quando).join('; '))}</p>`:''}</section>`}
- <section><div class="g"><label class="w12"><span>Técnico responsável por este aparelho</span><select id="c-tecnico" data-p="tecnico">${tecs.map(x=>`<option value="${esc(x)}" ${x===(o.tecnico||'')?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></div></section>
- ${blocoRet()}<section>${blocoCli()}</section>
- <section><h2>Aparelho</h2>${chipsAp()}<div class="g">${sel('Tipo','tipo',tipos,'w6')}${o.tipo==='Outro'?campo('Qual aparelho? (ex.: impressora, videogame)','tipoOutro','w6','autocomplete="off"'):''}${campo('Marca','marca','w6')}${campo('Modelo','modelo','w6 m6')}${campo('Cor','cor','w6 m6')}${campo('Número de série ou IMEI','serie','w6')}${campo('Senha do aparelho (apagada na entrega)','senha','w6','autocomplete="off"')}${area('O que o cliente relatou','defeito')}${sel('Como recebeu','local',['','Retirado com o cliente','Entregue pelo cliente','Atendimento no local'],'w6')}${sel('Dados do aparelho','dados',['','Cliente já fez cópia','Pode apagar os dados','Não pode apagar os dados','Não se aplica'],'w6')}${o.retId?'':campo('É retorno de garantia? Número da ordem anterior','retorno','w12','inputmode="numeric"')}</div></section>
- ${histAp()}
- <section><h2>Serviço e valor</h2><div id="orc">${valores()}</div></section>
- <section><h2>O que veio junto</h2><div class="row">${o.acs.map(i=>tick('veio',i)).join('')}${tick('veio','nenhum','Só o aparelho, sem acessório')}</div>${campo('Outros acessórios','acOutro')}</section>
- <section><h2>Estado na entrada</h2><div class="row">${SINAIS.map(i=>tick('sinais',i)).join('')}</div>${area('Detalhes (onde está o risco, a trinca etc.)','estado')}
- <div class="row" style="margin-top:12px"><button id="semteste" aria-pressed="${!!o.semTeste}" class="${o.semTeste?'pri':''}" ${E()?'disabled':''}>${o.semTeste?'Recebido sem testar (marcado)':'Marcar: recebido sem testar'}</button></div></section>
- ${R?`<section><details ${o.itens.some(i=>o.check[i]?.e)?'open':''}><summary>Checklist de entrada</summary><table class="ck"><tbody>${o.itens.map(i=>`<tr><td><b>${esc(i)}</b></td>${seg(i,'e','Entrada')}</tr>`).join('')}</tbody></table></details></section>`:''}
- <section><h2>Fotos da entrada</h2>${upFoto('entrada',E())}<div class="fotos" data-fotos="entrada"></div></section>
- ${R?'':`<section><h2>Checklist: como chegou e como saiu</h2><table class="ck"><thead><tr><th>Item</th><th>Entrada</th><th>Saída</th></tr></thead><tbody>${o.itens.map(i=>`<tr><td><b>${esc(i)}</b></td>${seg(i,'e','Entrada')}${seg(i,'s','Saída')}</tr>`).join('')}</tbody></table>
- <div class="row" style="margin-top:12px"><button data-resto="e" ${E()?'disabled':''}>Entrada: resto não testado</button><button data-resto="s" ${S()?'disabled':''}>Saída: resto não testado</button></div></section>
- <section><h2>Serviço e entrega</h2><div class="g">${area('Diagnóstico do técnico (sai no PDF)','laudo')}${area('Serviço feito e peças trocadas','servico')}${campo('Garantia (dias)','garantia','w3 m6','type="number" min="0"')}${campo('Data de saída','saida','w3 m6','type="date"')}</div>
- <h2 style="margin-top:18px">Devolvido ao cliente</h2><div class="row">${o.acs.map(i=>tick('voltou',i)).join('')}</div><h2 style="margin-top:12px">Fotos da saída</h2>${upFoto('saída',S())}<div class="fotos" data-fotos="saída"></div>
- <div class="g" style="margin-top:14px">${area('Anotações internas (não saem no PDF nem na impressão)','notas')}</div></section>`}
- <section><h2>Assinatura</h2>${blocoAss('assEntrada','Cliente na entrada')}${R?'':blocoAss('assSaida','Cliente na retirada')}</section>
- ${R?'<button id="completa">Ver todos os campos (número, situação, diagnóstico e entrega)</button>':''}
- ${o.hist.length?`<button class="ult" id="historico">Última alteração: ${esc(quando(o.hist.at(-1).em))}${o.hist.at(-1).q?', '+esc(o.hist.at(-1).q):''}. Ver histórico</button>`:''}
+/* ===== Tela da ordem: abertura em 4 passos, e ordem aberta em abas ===== */
+const PASSOS=['Cliente','Aparelho','Como chegou','Valor e assinatura'];
+const temSaida=o=>['Pronto',...FIM].includes(o.status)||!!o.assSaida||!!o.servico||!!o.saida;
+const tipoBtns=o=>`<div class="tipos">${[...new Set([...cfg.tipos.map(t=>t.n),o.tipo])].map(n=>`<button type="button" data-tipobtn="${esc(n)}" aria-pressed="${n===o.tipo}" ${E()?'disabled':''}>${icone(n)}<span>${esc(n)}</span></button>`).join('')}</div>`;
+function bAparelho(wiz){const o=atual,tecs=[...new Set(['',...cfg.tecnicos,o.tecnico||''])],ext=`${sel('Como recebeu','local',['','Retirado com o cliente','Entregue pelo cliente','Atendimento no local'],'w6')}${sel('Dados do aparelho','dados',['','Cliente já fez cópia','Pode apagar os dados','Não pode apagar os dados','Não se aplica'],'w6')}${o.retId?'':campo('É retorno de garantia? Número da ordem anterior','retorno','w12','inputmode="numeric"')}`;
+ return `<section><h2>Aparelho</h2>${chipsAp()}<p class="dica" style="margin-bottom:6px">Tipo</p>${tipoBtns(o)}<div class="g" style="margin-top:12px">${o.tipo==='Outro'?campo('Qual aparelho? (ex.: impressora, videogame)','tipoOutro','w12','autocomplete="off"'):''}${campo('Marca','marca','w6')}${campo('Modelo','modelo','w6 m6')}${campo('Cor','cor','w6 m6')}${campo('Número de série ou IMEI','serie','w6')}${campo('Senha do aparelho (apagada na entrega)','senha','w6','autocomplete="off"')}${area('O que o cliente relatou','defeito')}
+ <label class="w12"><span>Técnico responsável${obr().includes('tecnico')?' <em>obrigatório</em>':''}</span><select id="c-tecnico" data-p="tecnico">${tecs.map(x=>`<option value="${esc(x)}" ${x===(o.tecnico||'')?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></div>
+ ${wiz?`<details class="mais"><summary>Mais opções (como recebeu, dados, retorno de garantia)</summary><div class="g">${ext}</div></details>`:`<div class="g" style="margin-top:12px">${ext}</div>`}</section>`}
+const bVeio=()=>{const o=atual;return `<section><h2>O que veio junto</h2><div class="row">${o.acs.map(i=>tick('veio',i)).join('')}${tick('veio','nenhum','Só o aparelho, sem acessório')}</div>${campo('Outros acessórios','acOutro')}</section>`};
+const bEstado=()=>{const o=atual;return `<section><h2>Estado na entrada</h2><div class="row">${SINAIS.map(i=>tick('sinais',i)).join('')}</div>${area('Detalhes (onde está o risco, a trinca etc.)','estado')}
+ <div class="row" style="margin-top:12px"><button id="semteste" aria-pressed="${!!o.semTeste}" class="${o.semTeste?'pri':''}" ${E()?'disabled':''}>${o.semTeste?'Recebido sem testar (marcado)':'Marcar: recebido sem testar'}</button></div></section>`};
+const bCk=(q,fechado)=>{const o=atual,t=`<table class="ck"><tbody>${o.itens.map(i=>`<tr><td><b>${esc(i)}</b></td>${seg(i,q,q==='e'?'Entrada':'Saída')}</tr>`).join('')}</tbody></table><div class="row" style="margin-top:12px"><button data-resto="${q}" ${(q==='e'?E():S())?'disabled':''}>Marcar o resto como não testado</button></div>`,n=q==='e'?'Checklist de entrada':'Checklist de saída';
+ return fechado?`<section><details ${o.itens.some(i=>o.check[i]?.[q])?'open':''}><summary>${n} (opcional)</summary>${t}</details></section>`:`<section><h2>${n}</h2>${t}</section>`};
+const bFotos=q=>`<section><h2>Fotos da ${q}</h2>${upFoto(q,q==='entrada'?E():S())}<div class="fotos" data-fotos="${q}"></div></section>`;
+function cartao2(o){const t=total(o),st=vencida(o)?'Prazo vencido':o.status;
+ return `<section class="resumo"><div class="rs1"><span class="st grande ${vencida(o)?'venc':fechada(o)?'fec':o.status==='Pronto'?'Pronto':''}">${esc(st)}</span><small>Entrada ${esc(br(o.data))}${o.tecnico?', técnico '+esc(o.tecnico):''}</small></div>
+ <p class="rsn">${esc(o.nome||'Sem nome')}</p><p>${esc(mostraFone(o.fone)||'Sem telefone')}</p><p><b>${esc([tipoTxt(o),nomeAp(o)].filter(Boolean).join(' '))}</b></p>${o.defeito?`<p>Problema: ${esc(o.defeito)}</p>`:''}
+ <p>Valor: <b>${t?esc(rs(t)):semCusto(o)?'sem custo (garantia)':'a definir'}</b>${t?` <small>${esc(aprovado(o)||fechada(o)?situPg(o):situOrc(o))}</small>`:''}</p>${o.prev&&!fechada(o)?`<p>Previsão de entrega: ${esc(br(o.prev))}</p>`:''}</section>`}
+/* O botão grande muda conforme a situação da ordem */
+function proximo(o){const b=(t,a,c='pri')=>`<button class="${c} gb" ${a}>${t}</button>`,t=total(o),ok=aprovado(o)||semCusto(o);
+ if(o.status==='Entregue')return b('Enviar termo de garantia','id="garantia"')+b('Retorno de garantia','id="retorno"','')+b('Reabrir ordem','id="reabrir"','');
+ if(o.status==='Devolvido sem conserto')return b('Reabrir ordem','id="reabrir"','');
+ if(o.status==='Pronto')return b('Entregar e fechar','id="entregar"')+b('Avisar no WhatsApp que está pronto','id="zap"','');
+ if(recusado(o))return b('Devolver e fechar','id="entregar"')+b('Lançar outro orçamento','data-abaf="valor"','');
+ if(o.status==='Recebido')return b('Começar análise','data-st="Em análise"')+(t&&!ok?b('Registrar resposta do orçamento','id="orc-resp"',''):'');
+ if(!t&&!semCusto(o))return b('Lançar orçamento','data-abaf="valor"');
+ if(!ok)return b('Registrar resposta do cliente','id="orc-resp"')+b('Enviar orçamento no WhatsApp','id="orc-zap"','');
+ if(o.status!=='Em conserto')return b('Começar conserto','data-st="Em conserto"')+b('Marcar como pronto','data-st="Pronto"','');
+ return b('Marcar como pronto','data-st="Pronto"')}
+const histHtml=o=>`<ol class="hist">${[...o.hist].reverse().map(h=>`<li><b>${esc(quando(h.em))}</b> ${esc(h.q||'sem identificação')}<ul>${[...(h.e||[]),...(h.c||[])].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')||'<li>Nada registrado ainda.</li>'}</ol>`;
+function ficha(){const o=atual,novaOS=!!sess?.nova||!oss.some(x=>x.id===o.id),topo=`<p class="note bad" id="alertas" hidden></p>${E()?'<p class="note">Entrada assinada pelo cliente: os dados da entrada ficaram travados.</p>':''}`;
+ if(rapida){passo=Math.min(4,Math.max(1,passo||1));
+  const corpo=[,()=>`${blocoRet()}<section>${blocoCli()}</section>`,()=>`${bAparelho(true)}${histAp()}`,()=>`${bVeio()}${bEstado()}${bCk('e',true)}${bFotos('entrada')}`,
+   ()=>`<section><h2>Valor</h2><p class="dica">Já passou o valor para o cliente? Lance aqui. Se ainda não sabe, deixe em branco: fica "a definir" e você manda o orçamento depois.</p><div id="orc">${valores()}</div></section><p class="note" id="lembrete" hidden></p><h2>Confira antes de assinar</h2><div id="cartao">${cartao2(o)}</div><section><h2>Assinatura do cliente</h2>${blocoAss('assEntrada','Cliente na entrada')}</section>`][passo]();
+  app.innerHTML=`<div class="top"><h1>${novaOS?'Nova ordem':'Editar ordem'} <span id="numt">${esc(n4(o.num))}</span></h1><span id="saved" role="status"></span></div>
+  <ol class="passos-os">${PASSOS.map((n,i)=>`<li><button data-passo="${i+1}" ${passo===i+1?'aria-current="step"':''} class="${i+1<passo?'feito':''}"><b>${i+1}</b><span>${n}</span></button></li>`).join('')}</ol>${topo}${corpo}
+  <div class="barra">${passo>1?'<button id="p-volta">Voltar</button>':''}${passo<4?'<button class="pri" id="p-prox">Próximo</button>':`<button class="pri" id="salvar">Concluir</button><button id="enviar" class="zap">WhatsApp</button>`}</div>`;
+  pintaAlertas();pintaFotos();pintaCliente();return}
+ const abas2=[['resumo','Resumo'],['valor','Valor'],['entrada','Entrada'],...(temSaida(o)?[['saida','Saída']]:[]),['hist','Histórico']];if(!abas2.some(x=>x[0]===abaF))abaF='resumo';
+ const P={resumo:()=>`${cartao2(o)}<div class="prox">${proximo(o)}</div><p class="note" id="lembrete" hidden></p>${o.assEntrada?'':`<section><h2>Assinatura do cliente</h2>${blocoAss('assEntrada','Cliente na entrada')}</section>`}
+   <section><details><summary>Número, data e situação</summary><div class="g">${campo('Número','num','w3 m6','type="number" min="1" inputmode="numeric"')}${campo('Data de entrada','data','w3 m6','type="date"')}${sel('Situação','status',[...new Set([...statuses(),o.status])],'w6')}</div>${o.avisos?.length?`<p>Avisos abertos no WhatsApp: ${esc(o.avisos.map(quando).join('; '))}</p>`:''}</details></section>
+   <section><div class="g">${area('Anotações internas (não saem no PDF)','notas')}</div></section>${E()?'':'<button id="edita-passos" style="width:100%">Editar a entrada em passos</button>'}`,
+  valor:()=>`<section><div class="g">${area('Diagnóstico do técnico (sai no PDF)','laudo')}</div></section><section><h2>Orçamento e pagamento</h2><div id="orc">${valores()}</div></section>`,
+  entrada:()=>`${blocoRet()}<section>${blocoCli()}</section>${bAparelho(false)}${bVeio()}${bEstado()}${bCk('e')}${bFotos('entrada')}<section><h2>Assinatura</h2>${blocoAss('assEntrada','Cliente na entrada')}</section>`,
+  saida:()=>`<section><h2>Serviço feito</h2><div class="g">${area('Serviço feito e peças trocadas','servico')}${campo('Garantia (dias)','garantia','w6 m6','type="number" min="0"')}${campo('Data de saída','saida','w6 m6','type="date"')}</div><h2 style="margin-top:16px">Devolvido ao cliente</h2><div class="row">${o.acs.map(i=>tick('voltou',i)).join('')}</div></section>${bCk('s')}${bFotos('saída')}<section><h2>Assinatura na retirada</h2>${blocoAss('assSaida','Cliente na retirada')}</section>${fechada(o)?'':'<button class="pri gb" id="entregar">Entregar e fechar</button>'}`,
+  hist:()=>`${histAp()}<section><h2>Alterações desta ordem</h2><p class="dica">Só aparece aqui no sistema. Não sai no PDF.</p>${histHtml(o)}</section>`};
+ app.innerHTML=`<div class="top"><h1>Ordem <span id="numt">${esc(n4(o.num))}</span></h1><span id="saved" role="status"></span></div>
+ <nav class="abas abasf">${abas2.map(([k,n])=>`<button data-abaf="${k}" ${k===abaF?'aria-current="page"':''}>${n}</button>`).join('')}</nav>${topo}${P[abaF]()}
  <div class="barra"><button class="pri" id="salvar">Salvar e fechar</button><button id="enviar" class="zap">WhatsApp</button><button id="mais">Mais</button></div>`;
  pintaAlertas();pintaFotos();pintaCliente()}
+/* Onde fica cada campo, para levar até ele quando falta preencher */
+const ONDE={nome:1,fone:1,doc:1,end:1,email:1,tipoOutro:2,marca:2,modelo:2,cor:2,serie:2,senha:2,defeito:2,tecnico:2,acOutro:3,estado:3};
+/* Passos: o 1 só segue com nome e telefone certos */
+async function irPasso(n){if(n>passo&&passo===1){const f=faltaObr(atual).filter(x=>['nome','fone'].includes(x[0]));if(f.length)return pedeObr(f);if(!cliDe(atual.cli))await vincula(atual)}
+ if(n>passo&&temAlgo(atual)&&!await salva())return;passo=n;ficha();scrollTo(0,0)}
+function mudaSt(st){const o=atual;o.status=st;if(st==='Pronto')o.prontoEm??=Date.now();ficha();scrollTo(0,0);mudou();
+ if(st==='Pronto'&&foneOk(o.fone))abre(`<h2>Ordem ${esc(n4(o.num))} pronta</h2><p>Quer avisar o cliente agora pelo WhatsApp?</p><div class="row"><button class="pri zap" id="zap">Avisar no WhatsApp</button><button data-fecha>Agora não</button></div>`)}
+function vaiCampo(k){const c0=$('#c-'+k);if(!c0&&ONDE[k]){if(ONDE[k]===1&&cliDe(atual?.cli))return editaCli(cliDe(atual.cli),'os');if(rapida)passo=ONDE[k];else abaF='entrada';ficha()}const c=$('#c-'+k);c?.focus();c?.scrollIntoView({block:'center'})}
 async function pintaFotos(){const id=atual?.id;if(!id)return;const l=await fotosDe(id);if(atual?.id!==id)return;
  document.querySelectorAll('[data-fotos]').forEach(e=>{const q=e.dataset.fotos,tr=q==='entrada'?E():S();
   e.innerHTML=l.filter(f=>f.quando===q).map(f=>`<figure>${/^data:image\//.test(f.data||'')?`<img src="${esc(f.data)}" alt="Foto da ${esc(q)}">`:'<p>Foto na nuvem. Conecte para ver.</p>'}${tr?'':`<button data-xfoto="${esc(f.id)}">Remover</button>`}</figure>`).join('')})}
@@ -172,7 +205,7 @@ const refaz=()=>{const y=scrollY;ficha();scrollTo(0,y)};
 function novaPara(c,ret){nova(c,ret)}
 function nova(c,ret){const r=true;sincroniza();if(!c?.id)c=null;const t=cfg.tipos[0]||TIPOS[0],tec=loc.get('tec','');atual={numAuto:true,tecnico:cfg.tecnicos.includes(tec)?tec:'',id:uid(),num:prox(),data:hoje(),status:'Recebido',tipo:t.n,itens:[...t.ck],acs:[...t.ac],garantia:cfg.garPad??90,check:{},veio:{},voltou:{},sinais:{}};if(c){atual.cli=c.id;for(const k of DC)atual[k]=c[k]||''}
  if(ret){const x=acha(ret.tipo),n=x.n===ret.tipo;Object.assign(atual,{tipo:ret.tipo,marca:ret.marca,modelo:ret.modelo,cor:ret.cor,serie:ret.serie,itens:n?[...x.ck]:[...ret.itens],acs:n?[...x.ac]:[...ret.acs],retId:ret.id,retorno:n4(ret.num),cob:COBRE[0]})}
- rapida=r;usa(completa(atual),true);if(ret)ev(`Retorno de garantia da ordem ${n4(ret.num)}`);vai('ficha')}
+ rapida=r;passo=1;usa(completa(atual),true);if(ret)ev(`Retorno de garantia da ordem ${n4(ret.num)}`);vai('ficha')}
 
 /* ===== Histórico de alterações ===== */
 const quem=()=>loc.get('quem','');
@@ -201,7 +234,7 @@ function acoes(){const o=atual,t=total(o),si=situOrc(o),pg=o.pgs||[];
  ${t&&!aprovado(o)&&!fechada(o)?`${!E()?'<p class="dica">Se o cliente assinar a entrada com este valor, ele já fica aprovado.</p>':''}<div class="row"><button class="zap" id="orc-zap">Enviar orçamento no WhatsApp</button><button id="orc-resp">Registrar resposta do cliente</button></div>`:''}
  ${t||pg.length?`<h2 style="margin-top:18px">Pagamento</h2>${pg.map(x=>`<div class="pg ${x.estorno?'est':''}"><span><b>${esc(rs(x.v))}</b> ${esc(x.f)}<small>${esc(quando(x.em))}${x.q?', '+esc(x.q):''}${x.estorno?', estornado':''}</small></span>${x.estorno?'':`<button data-est="${esc(x.id)}">Estornar</button>`}</div>`).join('')}<div class="tot"><span>${saldo(o)>0?'Falta receber':'Situação'}</span><b>${esc(saldo(o)>0?rs(saldo(o)):situPg(o))}</b></div>${saldo(o)>0?'<button class="pri" id="receber">Receber pagamento</button>':''}`:''}`}
 const pintaOrc=()=>{const e=$('#orc');if(e)e.innerHTML=valores()};
-function somaOrc(){$('#o-ac').innerHTML=acoes()}
+function somaOrc(){$('#o-ac').innerHTML=acoes();const c=$('#cartao');if(c)c.innerHTML=cartao2(atual)}
 function aprova(ok,como,x={}){const o=atual;o.aprov={ok,valor:total(o),como,em:Date.now(),q:quem(),...x};ev(`${ok?'Cliente aprovou':'Cliente recusou'} ${rs(total(o))} (${como.toLowerCase()})`);if(ok&&['Recebido','Em análise','Aguardando aprovação'].includes(o.status)&&como!=='Assinatura na entrada')o.status='Em conserto'}
 function recebe(){const o=atual,f=Math.max(0,saldo(o));abre(`<h2>Receber pagamento</h2><p>Ordem ${esc(n4(o.num))}, ${esc(o.nome)}. Total ${esc(rs(total(o)))}, falta ${esc(rs(f))}.</p><div class="g"><label class="w12"><span>Valor recebido (R$)</span><input id="r-v" inputmode="decimal" value="${f?esc(reais(f)):''}"></label><label class="w12"><span>Forma</span><select id="r-f"><option value="">Escolher</option>${formas().map(x=>`<option>${x}</option>`).join('')}</select></label></div><p id="a-msg" role="status" class="falta"></p><div class="row"><button class="pri" id="r-ok">Confirmar recebimento</button><button data-fecha>Cancelar</button></div>`)}
 const paga=(v,f)=>{(atual.pgs??=[]).push({id:uid(),v,f,em:Date.now(),q:quem()});ev(`Recebeu ${rs(v)} (${f})`)};
@@ -227,7 +260,7 @@ const csv=l=>{const c=v=>{let t=String(v??'');if(/^[=+\-@\t]/.test(t)&&!/^-?[\d.
 function trocaTipo(n){const x=acha(n),a=atual,fica=(g,l)=>Object.fromEntries(Object.entries(a[g]).filter(([i])=>i==='nenhum'||l.includes(i)));
  Object.assign(a,{tipo:n,itens:[...x.ck],acs:[...x.ac],check:fica('check',x.ck),veio:fica('veio',x.ac),voltou:fica('voltou',x.ac)});if(a.semTeste)for(const i of a.itens)(a.check[i]??={}).e??='nt';refaz();mudou()}
 function pedeTipo(n){const x=acha(n),a=atual,some=[...Object.keys(a.veio).filter(i=>a.veio[i]&&i!=='nenhum'&&!x.ac.includes(i)),...Object.keys(a.check).filter(i=>(a.check[i].s||(a.check[i].e&&!(a.semTeste&&a.check[i].e==='nt')))&&!x.ck.includes(i))];
- if(!some.length)return trocaTipo(n);$('#c-tipo').value=a.tipo;dlg.innerHTML=`<h2>Trocar para ${esc(n)}?</h2><p>Estes itens marcados não existem nesse tipo e vão sair: ${esc(some.join(', '))}.</p><div class="row"><button class="pri" data-troca="${esc(n)}">Trocar</button><button data-fecha>Cancelar</button></div>`;dlg.showModal()}
+ if(!some.length)return trocaTipo(n);{const sl=$('#c-tipo');if(sl)sl.value=a.tipo}dlg.innerHTML=`<h2>Trocar para ${esc(n)}?</h2><p>Estes itens marcados não existem nesse tipo e vão sair: ${esc(some.join(', '))}.</p><div class="row"><button class="pri" data-troca="${esc(n)}">Trocar</button><button data-fecha>Cancelar</button></div>`;dlg.showModal()}
 const fraseDe=k=>k==='assEntrada'?declEntrada(atual):k==='assOrc'?`Aprovo o orçamento da ordem ${n4(atual.num)}, no valor de ${rs(total(atual))}, e autorizo o conserto.`:DECL.saida+(total(atual)?` Estou de acordo com o valor de ${rs(total(atual))}.`:'');
 const resumoOrc=o=>total(o)?`<div class="res">${o.orc.map(i=>`<div><span>${esc(i.t)}: ${esc(i.d||'sem descrição')}</span><b>${esc(rs(i.v||0))}</b></div>`).join('')}${o.desc?`<div><span>Desconto</span><b>${esc(rs(-o.desc))}</b></div>`:''}<div class="t"><span>Total</span><b>${esc(rs(total(o)))}</b></div></div>`:'';
 function assinar(k){const ent=k==='assEntrada',vz=faltaOpc(atual);
@@ -301,7 +334,7 @@ const grupoDe=k=>ABAS.find(g=>g[0]===k||g[3].some(x=>x[0]===k));
 async function config(){const c=(l,k,x='w6',a='')=>`<label class="${x}"><span>${l}</span><input id="k-${k}" data-k="${k}" value="${esc(cfg[k])}" ${a}></label>`,lix=oss.filter(o=>o.apagada);tipoEd=Math.min(tipoEd,cfg.tipos.length-1);const t=cfg.tipos[tipoEd];
  const G=grupoDe(aba);if(!G){app.innerHTML=`<div class="top"><h1>Ajustes</h1></div><div class="menu">${ABAS.map(([k,n,d])=>`<button data-aba="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;return}
  if(G[0]!==aba){abertos.add(aba);aba=G[0]}
- const P={tec:()=>`<section><label><span>Quem usa este aparelho (sai no histórico e no caixa)</span><select id="quem">${['',...cfg.tecnicos].map(x=>`<option value="${esc(x)}" ${x===quem()?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></section><section><h2>Técnicos</h2>${cfg.tecnicos.map(x=>`<div class="ass"><p><b>${esc(x)}</b></p><button data-tecx="${esc(x)}">Remover</button></div>`).join('')||'<p>Nenhum técnico cadastrado.</p>'}<div class="row" style="margin-top:12px"><input id="tec-novo" aria-label="Nome do novo técnico" placeholder="Nome do novo técnico" autocomplete="off" style="flex:1 1 200px;width:auto"><button class="pri" id="tec-add">Cadastrar técnico</button></div></section>`,
+ const P={tec:()=>`<section><label class="tick"><input type="checkbox" id="letra" ${loc.get('letra')?'checked':''}>Letra grande neste aparelho</label></section><section><label><span>Quem usa este aparelho (sai no histórico e no caixa)</span><select id="quem">${['',...cfg.tecnicos].map(x=>`<option value="${esc(x)}" ${x===quem()?'selected':''}>${esc(x||'Escolher')}</option>`).join('')}</select></label></section><section><h2>Técnicos</h2>${cfg.tecnicos.map(x=>`<div class="ass"><p><b>${esc(x)}</b></p><button data-tecx="${esc(x)}">Remover</button></div>`).join('')||'<p>Nenhum técnico cadastrado.</p>'}<div class="row" style="margin-top:12px"><input id="tec-novo" aria-label="Nome do novo técnico" placeholder="Nome do novo técnico" autocomplete="off" style="flex:1 1 200px;width:auto"><button class="pri" id="tec-add">Cadastrar técnico</button></div></section>`,
  tipos:()=>`<section><h2>Tipos de aparelho e checklist</h2><p>Mudanças valem para as próximas ordens. As antigas continuam como foram assinadas.</p><div class="chips">${cfg.tipos.map((x,i)=>`<button data-te="${i}" aria-pressed="${i===tipoEd}">${esc(x.n)}</button>`).join('')}<button id="t-novo">+ Novo tipo</button></div>
  <div class="g"><label class="w12"><span>Nome do tipo</span><input id="t-n" data-t="n" value="${esc(t.n)}"></label><label class="w6"><span>Itens do checklist, um por linha (até 12)</span><textarea id="t-ck" data-t="ck" style="min-height:270px">${esc(t.ck.join('\n'))}</textarea></label><label class="w6"><span>Acessórios, um por linha (até 8)</span><textarea id="t-ac" data-t="ac" style="min-height:270px">${esc(t.ac.join('\n'))}</textarea></label></div>
  <div class="row" style="margin-top:12px">${tipoEd?'<button id="t-sobe">Mover para o começo</button>':''}${cfg.tipos.length>1?'<button class="danger" id="t-apaga">Apagar este tipo</button>':''}</div></section>`,
@@ -362,6 +395,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='f-login')return;e
  sessao=data.session;loc.set('conta',data.user.email);loc.set('cursor',null);vai('lista');sincroniza();if(!quem()&&cfg.tecnicos.length)setTimeout(perguntaQuem,400)});
 
 /* ===== Navegação e eventos ===== */
+const letra=()=>document.documentElement.classList.toggle('grande',!!loc.get('letra'));letra();
 const podeEntrar=()=>loc.get('conta')||loc.get('local');
 function mostra(){if(!podeEntrar())vista='login';document.body.dataset.vista=vista;$('#nuvem').hidden=$('#ajustes').hidden=vista==='login';$('#voltar').hidden=vista==='login'||vista==='lista';if(vista==='ficha')$('#aviso').hidden=true;({lista,ficha,caixa,clientes,cliente,config,login,relatorio})[vista]()}
 /* O botão Voltar do celular anda por estas telas e só sai do sistema na lista */
@@ -379,7 +413,8 @@ const C={
  entregar:entrega,async 'e-fim'(b){if(!fechaEntrega(b))return;refaz();if(await salva())pronta()},async 'e-ass'(b){if(!fechaEntrega(b))return;const st=atual.status;refaz();if(await salva())assinar('assSaida')},
  reabrir(b){if(!certeza(b,'Toque de novo para reabrir'))return;const o=atual;o.status='Em análise';if(o.assSaida){delete o.assSaida;ev('Assinatura da retirada removida')}o.saida='';if(o.orcRec){Object.assign(o,o.orcRec);delete o.orcRec}ev('Ordem reaberta');refaz();mudou()},
  async 'z-ok'(b){const v=$('#z-fone').value;if(!foneOk(v))return $('#a-msg').textContent='Telefone errado: '+foneErro(v)+'.';atual.fone=mostraFone(v);const cl=cliDe(atual.cli);if(cl)await gravaCli({...cl,fone:atual.fone});refaz();dlg.close();await preparaEnvio(!!b.dataset.gar)},recarrega:()=>location.reload(),
- completa:()=>{rapida=false;ficha();scrollTo(0,0)},
+ completa:()=>{rapida=false;abaF='resumo';ficha();scrollTo(0,0)},
+ 'p-prox':()=>irPasso(passo+1),'p-volta':()=>irPasso(passo-1),'edita-passos'(){rapida=true;passo=1;ficha();scrollTo(0,0)},
  semteste(){atual.semTeste=!atual.semTeste;for(const i of atual.itens){const c=atual.check[i]??={};if(atual.semTeste)c.e??='nt';else if(c.e==='nt')delete c.e}refaz();mudou()},
  enviar:()=>preparaEnvio(false),garantia:()=>preparaEnvio(true),
  async imp(){dlg.close();if(await trava()){atual.numAuto=false;const o=completa(atual);imprime(folha(cfg,o,{n:o.tipo,ck:o.itens,ac:o.acs},o.num))}},
@@ -426,7 +461,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.est){if(certeza(b,'Toque de novo para estornar')){const x=atual.pgs.find(x=>x.id===d.est);x.estorno=Date.now();ev(`Estornou ${rs(x.v)} (${x.f})`);refaz();await salva()}}
  else if(d.xmov){if(certeza(b,'Toque de novo')){const m=movs.find(x=>x.id===d.xmov);m.apagada=true;await grava('config',m);caixa()}}
  else if('fecha' in d)dlg.close();
- else if(d.ir){dlg.close();const c=$('#c-'+d.ir);if(!c&&cliDe(atual?.cli))return editaCli(cliDe(atual.cli),'os');c?.focus();c?.scrollIntoView({block:'center'})}
+ else if(d.ir){dlg.close();vaiCampo(d.ir)}
  else if(d.aba)vai('config',d.aba);
  else if(d.relt!=null){relT=d.relt;relatorio();scrollTo(0,0)}
  else if(d.relp){relP=d.relp;relatorio();scrollTo(0,0)}
@@ -434,7 +469,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.edcli){if(vista==='ficha'&&!await salva())return;editaCli(cliDe(d.edcli),vista==='ficha'?'os':'')}
  else if(d.pega){const c=cliDe(d.pega);if(dlg.open&&dlg.dataset.modo==='junta'){if(certeza(b,`Toque de novo para juntar ${c.nome}`))await juntaCli(d.pega)}else{if(dlg.open)dlg.close();poeCli(c)}}
  else if(d.usaap)usaAp(d.usaap);
- else if(d.abrir){if(dlg.open)dlg.close();if(vista==='ficha'&&!await salva())return;usa(completa(oss.find(x=>x.id===d.abrir)));rapida=false;vai('ficha')}
+ else if(d.abrir){if(dlg.open)dlg.close();if(vista==='ficha'&&!await salva())return;usa(completa(oss.find(x=>x.id===d.abrir)));rapida=false;abaF='resumo';vai('ficha')}
+ else if(d.passo){irPasso(+d.passo)}
+ else if(d.tipobtn){if(d.tipobtn!==atual.tipo)pedeTipo(d.tipobtn)}
+ else if(d.abaf){abaF=d.abaf;if(dlg.open)dlg.close();ficha();scrollTo(0,0)}
+ else if(d.st){mudaSt(d.st)}
  else if(d.f){filtro=d.f;busca='';lista()}
  else if(d.ck){const c=atual.check[d.ck]??={};c[d.q]===d.e?delete c[d.q]:c[d.q]=d.e;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(c[d.q]===x.dataset.e)));mudou()}
  else if(d.resto){for(const i of atual.itens)(atual.check[i]??={})[d.resto]??='nt';refaz();mudou()}
@@ -461,6 +500,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(t.id==='o-desc'){atual.desc=Math.min(cent(t.value),bruto(atual));somaOrc();mudou()}
  else if(t.id==='e-status'){const dv=t.value!=='Entregue';document.querySelectorAll('.so-e').forEach(x=>x.hidden=dv);document.querySelectorAll('.so-d').forEach(x=>x.hidden=!dv);$('#e-rec').value=dv?$('#e-taxa').value:saldo(atual)>0?reais(saldo(atual)):''}
  else if(t.id==='quem')loc.set('quem',t.value)
+ else if(t.id==='letra'){loc.set('letra',t.checked);letra()}
  else if(t.id==='b-dias')loc.set('dias',+t.value);
  else if(d.k){cfg[d.k]=['next','prazo','garPad','valOrc'].includes(d.k)?(parseInt(t.value,10)||(d.k==='garPad'&&t.value!==''?0:'')):t.value;salvaCfg()}
  else if(d.lst){cfg[d.lst]=[...new Set(t.value.split('\n').map(x=>x.trim()).filter(Boolean))];salvaCfg()}
