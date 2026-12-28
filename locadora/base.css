@@ -1,0 +1,14 @@
+@font-face{font-family:Placa;src:url(fontes/bungee-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Texto;font-weight:500;src:url(fontes/barlow-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Texto;font-weight:700;src:url(fontes/barlow-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{--fundo:#0f3b3c;--fundo2:#0a2b2d;--linha:#2a5a5a;--creme:#f7ecd0;--suave:#a9c6bd;--tomate:#ef5a34;--mostarda:#f2b632;--tinta:#1b1a24;--plastico:#c3bfca;--plastico2:#9c97a8;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fundo);color:var(--creme);font:500 17px/1.45 Texto,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+.b{min-height:52px;padding:0 20px;border:0;border-radius:10px;background:var(--fundo2);color:var(--creme);font-weight:700;font-size:17px;text-align:center}
+.b.forte{background:var(--tomate);color:#1f0b05}
+.b:active{transform:translateY(2px)}
+:focus-visible,.foco{outline:4px solid var(--mostarda)!important;outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.b{transition:transform .08s}}

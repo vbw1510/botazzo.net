@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jogo</title>
+<link rel="stylesheet" href="base.css">
+<style>
+html,body{height:100%;overflow:hidden;background:#0b0c10;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#tela{position:fixed;inset:0}
+#tela>div{width:100%;height:100%}
+/* Esconde os menus do emulador: usamos os nossos */
+.ejs_menu_bar,.ejs_virtualGamepad_parent,.ejs_virtualGamepad_open,.ejs_context_menu,.ejs_message{display:none!important}
+#tela *{outline:0!important}
+#toque{position:fixed;inset:0;--u:calc(1px*var(--esc,1));opacity:var(--opa,.75);touch-action:none}
+.t{position:absolute;display:grid;place-items:center;font-weight:700;color:#fff;background:#3b3b47;border:2px solid #77778a;border-radius:50%;pointer-events:none}
+.t.on{background:var(--mostarda);border-color:#fff;color:#1b1a24}
+.f{width:calc(62*var(--u));height:calc(62*var(--u));font-size:24px}
+.f[data-k=A]{background:#8f2438}.f[data-k=B]{background:#8a6410}.f[data-k=X]{background:#25508f}.f[data-k=Y]{background:#226b41}
+.f.on{background:var(--mostarda)!important}
+.o{border-radius:12px;width:calc(84*var(--u));height:calc(46*var(--u));font-size:20px}
+.p{border-radius:20px;width:76px;height:38px;font-size:15px}
+#cruz{position:absolute;width:calc(158*var(--u));height:calc(158*var(--u));pointer-events:none}
+#cruz i{position:absolute;width:34%;height:34%;background:#3b3b47;border:2px solid #77778a;display:grid;place-items:center;font-style:normal;font-size:17px}
+#cruz i:nth-child(1){left:33%;top:0;border-radius:9px 9px 0 0}#cruz i:nth-child(2){left:33%;bottom:0;border-radius:0 0 9px 9px}
+#cruz i:nth-child(3){left:0;top:33%;border-radius:9px 0 0 9px}#cruz i:nth-child(4){right:0;top:33%;border-radius:0 9px 9px 0}
+#cruz i:nth-child(5){left:33%;top:33%;border:0}
+#cruz i.on{background:var(--mostarda);color:#1b1a24}
+#bPausa{position:fixed;z-index:3;width:48px;height:44px;border:0;border-radius:12px;background:#3b3b47cc;font-weight:700;display:grid;place-items:center}
+#bPausa svg{width:20px;height:20px;fill:#fff}
+#pausa{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#04191be0;padding:14px;overflow:auto;touch-action:auto}
+#pausa>div{width:min(560px,100%);display:grid;gap:10px;grid-template-columns:1fr 1fr}
+#pausa h2{grid-column:1/-1;margin:0;font:400 26px/1 Placa,sans-serif;color:var(--mostarda)}
+#pausa .forte{grid-column:1/-1}
+#pausa .b{background:var(--fundo)}#pausa .b.forte{background:var(--tomate)}#pausa .b:disabled{opacity:.45}
+#aviso{position:fixed;z-index:6;top:14px;left:50%;transform:translateX(-50%);background:var(--creme);color:var(--tinta);font-weight:700;padding:9px 16px;border-radius:9px;width:max-content;max-width:90vw}
+#carga{position:fixed;inset:0;z-index:4;display:grid;place-content:center;gap:16px;text-align:center;background:#0b0c10;padding:24px}
+</style>
+</head>
+<body>
+<div id="tela"><div id="jogo"></div></div>
+<div id="toque" aria-hidden="true">
+  <div id="cruz"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><i></i></div>
+  <div class="t f" data-k="X">X</div><div class="t f" data-k="Y">Y</div><div class="t f" data-k="A">A</div><div class="t f" data-k="B">B</div>
+  <div class="t o" data-k="L">L</div><div class="t o" data-k="R">R</div>
+  <div class="t p" data-k="SELECT">Select</div><div class="t p" data-k="START">Start</div>
+</div>
+<button id="bPausa" aria-label="Pausar"><svg viewBox="0 0 20 20"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
+<div id="carga" role="status"><span>Ligando o videogame…</span></div>
+<div id="pausa" hidden><div>
+  <h2>Pausa</h2>
+  <button class="b forte" id="mVolta" data-primeiro>Voltar ao jogo</button>
+  <button class="b" id="mSalva">Salvar aqui</button><button class="b" id="mCarrega">Carregar save</button>
+  <button class="b" id="mRapido">Acelerar: não</button><button class="b" id="mSom">Som: sim</button>
+  <button class="b" id="mReset">Reiniciar jogo</button><button class="b" id="mSai">Salvar e sair</button>
+</div></div>
+<div id="aviso" role="status" hidden></div>
+<script src="base.js"></script>
+<script src="jogar.js"></script>
+</body>
+</html>

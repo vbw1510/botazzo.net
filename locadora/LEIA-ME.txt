@@ -1,0 +1,28 @@
+LOCADORA - prototipo 1 (Super Nintendo)
+
+COLOCAR NO AR
+O site e so arquivo estatico: nao precisa de banco nem de Node. Precisa de HTTPS.
+- No seu site: suba esta pasta inteira como botazzo.net/locadora
+- Ou no GitHub Pages: suba os arquivos num repositorio e ligue Settings > Pages
+
+TESTAR NO COMPUTADOR
+  python -m http.server 8000     e abra http://localhost:8000
+  (abrir o index.html com dois cliques nao funciona)
+  Setas movem, Z=B, X=A, A=Y, S=X, Q=L, W=R, Enter=Start, Shift direito=Select, Esc=pausa
+
+MUDOU ALGUM ARQUIVO?
+Troque "locadora-1" por "locadora-2" no sw.js, senao o celular continua com a versao antiga.
+
+ARQUIVOS
+  index.html, estante.js   estante, adicionar jogos, ajuste dos controles
+  jogar.html, jogar.js     tela do jogo, toque, controle, saves
+  base.js, base.css        partes em comum
+  emulador/                EmulatorJS 4.2.3 + nucleo snes9x
+  jogos/                   Chuva de Pedra, jogo de teste original
+  codigo-do-jogo/          fonte em assembly do Chuva de Pedra
+
+LICENCAS
+  EmulatorJS: GPL-3.0 (modificado: consulta de atualizacoes removida em emulator.js)
+  snes9x: gratuito SOMENTE para uso nao comercial. Nao cobre pelo app nem coloque anuncios.
+  Fontes Bungee e Barlow: SIL Open Font License
+  Nao publique ROMs comerciais na pasta jogos/.

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Locadora</title>
+<meta name="description" content="Seus jogos antigos no celular, com controle na tela ou Bluetooth.">
+<meta name="theme-color" content="#0f3b3c">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="stylesheet" href="base.css">
+<style>
+body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pag{max-width:1080px;margin:auto;padding:20px 18px 40px}
+header{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between}
+h1{margin:0;font:400 clamp(34px,10.5vw,58px)/1 Placa,Impact,sans-serif;color:var(--mostarda);text-shadow:0 4px 0 #8a4a10}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}
+.estado{margin:14px 0 26px;color:var(--suave)}
+.estado b{color:var(--creme)}
+.estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 18px;margin:0;padding:0;list-style:none}
+.fita{display:block;width:100%;padding:0;border:0;background:none;text-align:left;border-radius:14px}
+.casco{display:block;position:relative;padding:12px 20px 26px;border-radius:14px 14px 6px 6px;background:var(--plastico);border-bottom:6px solid var(--plastico2)}
+.casco::before,.casco::after{content:"";position:absolute;top:16px;bottom:20px;width:9px;background:repeating-linear-gradient(var(--plastico2) 0 4px,transparent 4px 9px)}
+.casco::before{left:5px}.casco::after{right:5px}
+.rotulo{display:flex;align-items:flex-end;aspect-ratio:4/3;border-radius:5px;overflow:hidden;background:var(--cor,#234);background-size:cover;background-position:center}
+.rotulo i{font:400 19px/1.08 Placa,sans-serif;padding:9px;color:#fff;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fita strong{display:block;margin-top:9px;line-height:1.25;overflow-wrap:anywhere}
+.fita small{color:var(--suave);font-size:15px}
+.dica{margin-top:34px;padding-top:18px;border-top:2px solid var(--linha);color:var(--suave);max-width:62ch}
+dialog{border:0;padding:0;background:var(--fundo);color:var(--creme);width:min(560px,100vw);max-width:none;max-height:100dvh;border-radius:18px;overflow:auto}
+dialog::backdrop{background:#04191bd9}
+.dentro{padding:20px}
+.dentro h2{margin:0 0 4px;font:400 25px/1.15 Placa,sans-serif;overflow-wrap:anywhere}
+.dentro p{margin:6px 0 16px;color:var(--suave)}
+.pilha{display:grid;gap:10px}.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.capa{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;margin-bottom:16px;max-height:42dvh}
+.teste{display:grid;gap:8px;margin:0 0 18px;padding:0;list-style:none;grid-template-columns:1fr 1fr}
+.teste button{width:100%;min-height:50px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:2px solid var(--linha);border-radius:9px;background:none;text-align:left}
+.teste button span{color:var(--suave);font-size:15px}
+.teste button.on{background:var(--mostarda);border-color:var(--mostarda);color:var(--tinta)}
+.teste button.on span{color:var(--tinta)}
+.teste button.espera{border-color:var(--tomate)}
+.ajuste{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;align-items:center}
+.ajuste input[type=range]{grid-column:1/-1;width:100%;height:36px;accent-color:var(--mostarda)}
+.ajuste input[type=checkbox]{width:28px;height:28px;accent-color:var(--mostarda)}
+#recado{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--creme);color:var(--tinta);padding:12px 18px;border-radius:10px;font-weight:700;z-index:20}
+#palco{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;z-index:10}
+</style>
+</head>
+<body>
+<div class="pag" id="loja">
+  <header>
+    <h1>Locadora</h1>
+    <div class="acoes">
+      <button class="b forte" id="bAdd">Adicionar jogo</button>
+      <button class="b" id="bCtl">Controles</button>
+      <button class="b" id="bInst" hidden>Instalar</button>
+    </div>
+  </header>
+  <p class="estado" id="estado" role="status"></p>
+  <ul class="estante" id="estante"></ul>
+  <p class="dica">Os jogos adicionados ficam guardados só neste celular e não vão para a internet. Aceita .sfc, .smc e .zip de Super Nintendo.</p>
+</div>
+<input type="file" id="arq" multiple hidden>
+
+<dialog id="dJogo"><div class="dentro">
+  <img class="capa" id="jCapa" alt="" hidden>
+  <h2 id="jNome"></h2><p id="jInfo"></p>
+  <div class="pilha">
+    <button class="b forte" id="jCont" data-primeiro>Continuar de onde parei</button>
+    <button class="b forte" id="jNovo">Jogar</button>
+    <div class="dupla" id="jEdit"><button class="b" id="jRen">Mudar nome</button><button class="b" id="jDel">Remover</button></div>
+    <button class="b" data-fecha>Voltar</button>
+  </div>
+</div></dialog>
+
+<dialog id="dCtl"><div class="dentro">
+  <h2>Controles</h2>
+  <p id="cEstado"></p>
+  <ul class="teste" id="cLista"></ul>
+  <label class="ajuste">Tamanho dos botões na tela <output id="oTam"></output><input type="range" id="pTam" min="70" max="130" step="5"></label>
+  <label class="ajuste">Visibilidade dos botões <output id="oOpa"></output><input type="range" id="pOpa" min="20" max="100" step="5"></label>
+  <label class="ajuste">Vibrar ao tocar <input type="checkbox" id="pVib"></label>
+  <div class="dupla"><button class="b" id="cPadrao">Restaurar botões</button><button class="b forte" data-fecha>Pronto</button></div>
+</div></dialog>
+<div id="recado" role="status" hidden></div>
+<script src="base.js"></script>
+<script src="estante.js"></script>
+</body>
+</html>
