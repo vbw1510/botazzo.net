@@ -1,5 +1,5 @@
-const q = new URLSearchParams(location.search), ID = q.get("id");
-let gm = null, pausado = false, rapido = false, som = true, saindo = false;
+
+let gm = null, dedos = new Map(), segurados = new Set(), tinha = null, pausado = false, rapido = false, som = true, saindo = false;
 
 const aviso = t => { const a = $("#aviso"); a.textContent = t; a.hidden = false; clearTimeout(aviso.t); aviso.t = setTimeout(() => a.hidden = true, 2200); };
 function falhou(t) {
@@ -10,17 +10,20 @@ function falhou(t) {
 }
 
 // ---------- ligar o emulador ----------
-(async () => {
+if (!SO_EDITAR) (async () => {
+  const fixo = EMBUTIDOS.find(j => j.id === ID), extras = {};
   let arquivo;
-  if (ID === "chuva-de-pedra") {
-    const r = await fetch("jogos/chuva-de-pedra.sfc"); if (!r.ok) throw 0;
-    arquivo = new File([await r.arrayBuffer()], "chuva-de-pedra.sfc");
+  if (fixo) {
+    const r = await fetch(fixo.url); if (!r.ok) throw 0;
+    arquivo = new File([await r.arrayBuffer()], `${ID}.${fixo.ext}`);
   } else {
     const j = await ler("jogos", ID); if (!j) throw 0;
     arquivo = new File([j.dados], `${ID}.${j.ext}`);
+    for (const p of j.partes || []) extras["/" + p.nome] = p.dados; // faixas do CD
   }
+  if (CON === "psx") { const b = await ler("saves", "bios:psx"); if (b) extras["/scph5501.bin"] = b; }
   Object.assign(window, {
-    EJS_player: "#jogo", EJS_core: "snes9x", EJS_gameUrl: arquivo, EJS_gameName: ID,
+    EJS_player: "#jogo", EJS_core: CONSOLES[CON].ejs, EJS_gameUrl: arquivo, EJS_gameName: ID, EJS_externalFiles: extras,
     EJS_pathtodata: "emulador/", EJS_DEBUG_XX: true, EJS_startOnLoaded: true, EJS_threads: false,
     EJS_language: "en-US", EJS_disableAutoLang: false, EJS_backgroundColor: "#0b0c10", EJS_volume: 1,
     EJS_defaultControls: { 0: {}, 1: {}, 2: {}, 3: {} },
@@ -30,7 +33,7 @@ function falhou(t) {
   const s = document.createElement("script"); s.src = "emulador/loader.js"; document.body.append(s);
   const vigia = setInterval(() => {
     if (gm) return clearInterval(vigia);
-    if (window.EJS_emulator?.failedToStart) { clearInterval(vigia); falhou("Este arquivo não abriu. Confira se é mesmo um jogo de Super Nintendo."); }
+    if (window.EJS_emulator?.failedToStart) { clearInterval(vigia); falhou("Este arquivo não abriu. Confira se é mesmo um jogo de " + CONSOLES[CON].nome + "."); }
   }, 500);
 })().catch(() => falhou("Não encontrei este jogo no aparelho."));
 
@@ -108,70 +111,50 @@ $("#mSai").onclick = async () => {
   try { gm.saveSaveFiles(); } catch {}
   setTimeout(() => parent.postMessage("sair", location.origin), 150);
 };
-addEventListener("message", e => { if (e.origin === location.origin && e.data === "pausa") pausar(!pausado); });
+$("#mEdita").onclick = () => editar(true);
+addEventListener("message", e => {
+  if (e.origin !== location.origin || e.data !== "pausa") return;
+  if (editando) editar(false); else pausar(!pausado);
+});
 
 // ---------- entradas: toque + controle + teclado viram um estado so ----------
 const fontes = { toque: new Set(), pad0: new Set(), pad1: new Set(), tecla: new Set() };
-const enviado = [new Set(), new Set()];
+const enviado = [new Set(), new Set()], eixos = [[0, 0], [0, 0]];
+let mancheToque = [0, 0];
 function enviar() {
   if (!gm) return;
   const quer = [new Set(), fontes.pad1];
-  if (!pausado) for (const f of ["toque", "pad0", "tecla"]) fontes[f].forEach(k => quer[0].add(k));
-  for (const p of [0, 1]) for (const k in SNES) {
-    const sim = quer[p].has(k) && !pausado;
-    if (sim !== enviado[p].has(k)) { gm.functions.simulateInput(p, SNES[k], sim ? 1 : 0); sim ? enviado[p].add(k) : enviado[p].delete(k); }
-  }
-}
-function soltarTudo() { dedos.clear(); fontes.toque = new Set(); fontes.tecla = new Set(); enviar(); pintar(); }
-
-// Toque
-const toque = $("#toque"), cruz = $("#cruz"), botoes = [...document.querySelectorAll(".t")], dedos = new Map();
-function lerToque() {
-  const s = new Set();
-  for (const d of dedos.values()) {
-    if (d.cruz) {
-      const r = cruz.getBoundingClientRect(), x = d.x - r.left - r.width / 2, y = d.y - r.top - r.height / 2;
-      if (Math.hypot(x, y) > r.width * .1) {
-        const a = Math.atan2(y, x) / Math.PI * 8; // 16 fatias: diagonais com folga
-        if (Math.abs(a) < 2.9) s.add("DIR"); if (Math.abs(a) > 5.1) s.add("ESQ");
-        if (a > 1.1 && a < 6.9) s.add("BAIXO"); if (a < -1.1 && a > -6.9) s.add("CIMA");
-      }
-    } else for (const b of botoes) {
-      const r = b.getBoundingClientRect(), g = b.classList.contains("f") ? r.width * .22 : 10;
-      // a folga deixa apertar dois botoes vizinhos com o mesmo dedo
-      if (d.x > r.left - g && d.x < r.right + g && d.y > r.top - g && d.y < r.bottom + g &&
-        (!b.classList.contains("f") || Math.hypot(d.x - r.left - r.width / 2, d.y - r.top - r.height / 2) < r.width * .72)) s.add(b.dataset.k);
+  for (const f of ["toque", "pad0", "tecla"]) fontes[f].forEach(k => quer[0].add(k));
+  for (const p of [0, 1]) {
+    for (const k in RETRO) {
+      const sim = quer[p].has(k) && !pausado;
+      if (sim !== enviado[p].has(k)) { gm.functions.simulateInput(p, RETRO[k], sim ? (RETRO[k] > 15 ? 0x7fff : 1) : 0); sim ? enviado[p].add(k) : enviado[p].delete(k); }
     }
+    if (!CONSOLES[CON].analogico) continue;
+    const pad = fontes["pad" + p].analogico || [0, 0];
+    let v = p === 0 && (mancheToque[0] || mancheToque[1]) ? mancheToque : pad;
+    if (pausado) v = [0, 0];
+    v.forEach((n, i) => {
+      if (Math.abs(n - eixos[p][i]) < .004) return;
+      eixos[p][i] = n;
+      gm.functions.simulateInput(p, 16 + i * 2, Math.round(Math.max(0, n) * 0x7fff));
+      gm.functions.simulateInput(p, 17 + i * 2, Math.round(Math.max(0, -n) * 0x7fff));
+    });
   }
-  let novo = false; s.forEach(k => { if (!fontes.toque.has(k)) novo = true; });
-  if (novo && prefs.vibrar) navigator.vibrate?.(12);
-  fontes.toque = s; enviar(); pintar();
 }
-function pintar() {
-  const s = fontes.toque;
-  botoes.forEach(b => b.classList.toggle("on", s.has(b.dataset.k)));
-  ["CIMA", "BAIXO", "ESQ", "DIR"].forEach((k, i) => cruz.children[i].classList.toggle("on", s.has(k)));
-}
-toque.addEventListener("pointerdown", e => {
-  e.preventDefault(); toque.setPointerCapture(e.pointerId);
-  const r = cruz.getBoundingClientRect(), g = r.width * .22;
-  dedos.set(e.pointerId, { x: e.clientX, y: e.clientY, cruz: e.clientX > r.left - g && e.clientX < r.right + g && e.clientY > r.top - g && e.clientY < r.bottom + g });
-  lerToque();
-});
-toque.addEventListener("pointermove", e => { const d = dedos.get(e.pointerId); if (d) { d.x = e.clientX; d.y = e.clientY; lerToque(); } });
-for (const n of ["pointerup", "pointercancel"]) toque.addEventListener(n, e => { if (dedos.delete(e.pointerId)) lerToque(); });
-addEventListener("contextmenu", e => e.preventDefault());
+function soltarTudo() { dedos.clear(); fontes.toque = new Set(); fontes.tecla = new Set(); mancheToque = [0, 0]; enviar(); pintar(); }
 
 // Teclado (para testar no computador)
-const TECLAS = { ArrowUp: "CIMA", ArrowDown: "BAIXO", ArrowLeft: "ESQ", ArrowRight: "DIR", KeyX: "A", KeyZ: "B", KeyS: "X", KeyA: "Y", KeyQ: "L", KeyW: "R", Enter: "START", ShiftRight: "SELECT" };
+const TECLAS = { ArrowUp: "CIMA", ArrowDown: "BAIXO", ArrowLeft: "ESQ", ArrowRight: "DIR", KeyX: "A", KeyZ: "B", KeyS: "X", KeyA: "Y", KeyQ: "L", KeyW: "R", Digit1: "L2", Digit2: "R2", KeyI: "CC", KeyK: "CB", KeyJ: "CE", KeyL: "CD", Enter: "START", ShiftRight: "SELECT" };
 addEventListener("keydown", e => {
-  if (e.code === "Escape") return pausar(!pausado);
+  if (e.code === "Escape") return editando ? editar(false) : pausar(!pausado);
   if (!pausado && gm && TECLAS[e.code]) { e.preventDefault(); fontes.tecla.add(TECLAS[e.code]); enviar(); }
 }, true);
 addEventListener("keyup", e => { if (fontes.tecla.delete(TECLAS[e.code])) enviar(); }, true);
 
 // Controle fisico
-let tinha = null, menuAntes = new Set(), psAntes = false, segura = 0;
+const lerSoltos = new Set(Object.keys(RETRO));
+let navAntes = lerSoltos, psAntes = false, segura = 0;
 function ciclo() {
   requestAnimationFrame(ciclo);
   const cs = controles();
@@ -180,52 +163,30 @@ function ciclo() {
     else if (cs.length && tinha === false) aviso(nomeControle(cs[0]) + " conectado");
     tinha = !!cs.length; layout();
   }
-  const s = cs[0] ? lerControle(cs[0]) : new Set();
+  const s = cs[0] ? lerControle(cs[0], CON) : new Set();
   // Pausa: botao PS, ou Create + Options juntos por meio segundo
   const ps = !!cs[0]?.buttons[16]?.pressed;
   segura = s.has("SELECT") && s.has("START") ? segura + 1 : 0;
-  if ((ps && !psAntes) || segura === 30) pausar(!pausado);
+  if (!editando && ((ps && !psAntes) || segura === 30)) pausar(!pausado);
   psAntes = ps;
-  if (pausado) {
-    for (const d of ["CIMA", "BAIXO", "ESQ", "DIR"]) if (s.has(d) && !menuAntes.has(d)) moverFoco($("#pausa"), d);
-    if (s.has("B") && !menuAntes.has("B")) document.activeElement?.click?.();
-    else if (s.has("A") && !menuAntes.has("A")) pausar(false);
+  if (pausado || editando) {
+    // nos menus vale sempre cruz = escolher e bola = voltar
+    const n = cs[0] ? lerControle(cs[0]) : new Set();
+    for (const d of DIRS) if (n.has(d) && !navAntes.has(d)) moverFoco(editando ? $("#editor") : $("#pausa"), d);
+    if (n.has("B") && !navAntes.has("B")) document.activeElement?.click?.();
+    else if (n.has("A") && !navAntes.has("A")) editando ? editar(false) : pausar(false);
+    navAntes = n;
     fontes.pad0 = new Set(); fontes.pad1 = new Set();
     segurados = new Set(s);
   } else {
     // o botao usado no menu so volta a valer depois de solto
     segurados.forEach(k => { if (!s.has(k)) segurados.delete(k); });
-    fontes.pad0 = new Set([...s].filter(k => !segurados.has(k)));
-    fontes.pad1 = cs[1] ? lerControle(cs[1]) : new Set();
+    navAntes = lerSoltos;
+    fontes.pad0 = new Set([...s].filter(k => !segurados.has(k))); fontes.pad0.analogico = s.analogico;
+    fontes.pad1 = cs[1] ? lerControle(cs[1], CON) : new Set();
   }
-  menuAntes = s; enviar();
-}
-let segurados = new Set();
-
-// ---------- posicao da imagem e dos botoes ----------
-function por(el, x, y) { el.style.left = x - el.offsetWidth / 2 + "px"; el.style.top = y - el.offsetHeight / 2 + "px"; }
-function layout() {
-  const L = innerWidth, A = innerHeight, comPad = !!tinha, pe = A > L;
-  toque.hidden = comPad;
-  toque.style.setProperty("--esc", prefs.tamanho / 100); toque.style.setProperty("--opa", prefs.opacidade / 100);
-  const topo = pe && !comPad ? 56 : 0, alt = pe && !comPad ? Math.min(L * .75, A * .5) : A;
-  Object.assign($("#tela").style, { top: topo + "px", bottom: "auto", height: alt + "px" });
-  const p = $("#bPausa"); p.style.top = pe || comPad ? "8px" : 66 * prefs.tamanho / 100 + "px"; p.style.left = comPad ? "8px" : pe ? L / 2 - 24 + "px" : "10px"; p.style.opacity = comPad ? .35 : .8;
-  if (!comPad) {
-    const e = prefs.tamanho / 100, raio = 54 * e, m = pe ? 14 : 16;
-    const lado = pe ? L / 2 : Math.max((L - A * 4 / 3) / 2, 180 * e + m);
-    const meio = v => Math.max(v, 88 * e + 4);
-    const cy = pe ? topo + alt + (A - topo - alt) * .5 : A * .56;
-    const dx = meio(lado / 2), fx = L - dx;
-    por(cruz, dx, cy);
-    por($('[data-k="X"]'), fx, cy - raio); por($('[data-k="B"]'), fx, cy + raio);
-    por($('[data-k="Y"]'), fx - raio, cy); por($('[data-k="A"]'), fx + raio, cy);
-    const oy = pe ? topo + alt + 36 * e : 34 * e + 4;
-    por($('[data-k="L"]'), pe ? 56 * e + m : dx, oy); por($('[data-k="R"]'), pe ? L - 56 * e - m : fx, oy);
-    if (pe) { por($('[data-k="SELECT"]'), L / 2 - 48, A - 44); por($('[data-k="START"]'), L / 2 + 48, A - 44); }
-    else { por($('[data-k="SELECT"]'), dx, A - 28); por($('[data-k="START"]'), fx, A - 28); }
-  }
-  window.EJS_emulator?.handleResize?.();
+  enviar();
 }
 addEventListener("resize", layout);
-layout(); ciclo();
+montarBotoes(); layout(); ciclo();
+if (SO_EDITAR) { $("#carga").hidden = true; $("#bPausa").hidden = true; editar(true); }

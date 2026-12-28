@@ -20,9 +20,20 @@ h1{margin:0;font:400 clamp(34px,10.5vw,58px)/1 Placa,Impact,sans-serif;color:var
 .estado b{color:var(--creme)}
 .estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 18px;margin:0;padding:0;list-style:none}
 .fita{display:block;width:100%;padding:0;border:0;background:none;text-align:left;border-radius:14px}
-.casco{display:block;position:relative;padding:12px 20px 26px;border-radius:14px 14px 6px 6px;background:var(--plastico);border-bottom:6px solid var(--plastico2)}
-.casco::before,.casco::after{content:"";position:absolute;top:16px;bottom:20px;width:9px;background:repeating-linear-gradient(var(--plastico2) 0 4px,transparent 4px 9px)}
+.casco{display:block;position:relative;padding:12px 20px 26px;border-radius:14px 14px 6px 6px;background:var(--casco,var(--plastico));border-bottom:6px solid #0005}
+.casco::before,.casco::after{content:"";position:absolute;top:16px;bottom:20px;width:9px;background:repeating-linear-gradient(#0004 0 4px,transparent 4px 9px)}
 .casco::before{left:5px}.casco::after{right:5px}
+.cd .casco{border-radius:5px;padding:10px 10px 10px 24px}.cd .casco::after{display:none}.cd .casco::before{left:7px;top:8px;bottom:8px;width:7px;background:#0004}
+.filtros{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 20px;padding:6px 18px;scrollbar-width:none}
+.dentro .filtros{margin:10px -20px;padding:6px 20px}
+.chip{flex:none;min-height:44px;padding:0 16px;border:2px solid var(--linha);border-radius:22px;background:none;font-weight:700;font-size:16px}
+.chip[aria-pressed=true]{background:var(--creme);border-color:var(--creme);color:var(--tinta)}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px;margin:12px 0}
+.mod{padding:8px 6px;border:2px solid var(--linha);border-radius:11px;background:var(--fundo2);font-size:15px;line-height:1.2;text-align:center}
+.mod svg{display:block;width:100%;margin-bottom:5px}
+.mod[aria-pressed=true]{border-color:var(--mostarda);color:var(--mostarda)}
+.dentro h3{margin:26px 0 6px;font-size:19px;line-height:1.25}
+.dica a{color:var(--mostarda)}
 .rotulo{display:flex;align-items:flex-end;aspect-ratio:4/3;border-radius:5px;overflow:hidden;background:var(--cor,#234);background-size:cover;background-position:center}
 .rotulo i{font:400 19px/1.08 Placa,sans-serif;padding:9px;color:#fff;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .fita strong{display:block;margin-top:9px;line-height:1.25;overflow-wrap:anywhere}
@@ -59,10 +70,11 @@ dialog::backdrop{background:#04191bd9}
     </div>
   </header>
   <p class="estado" id="estado" role="status"></p>
+  <div class="filtros" id="filtros" aria-label="Filtrar por videogame"></div>
   <ul class="estante" id="estante"></ul>
-  <p class="dica">Os jogos adicionados ficam guardados só neste celular e não vão para a internet. Aceita .sfc, .smc e .zip de Super Nintendo.</p>
+  <p class="dica">Os jogos adicionados ficam guardados só neste celular e não vão para a internet. Funciona com Super Nintendo, PlayStation 1, Nintendo 64, Mega Drive, Master System, Game Gear, Nintendinho, Game Boy, Game Boy Advance e Atari. Para testar mais, baixe jogos gratuitos feitos por fãs em <a href="https://github.com/retrobrews" target="_blank" rel="noopener">github.com/retrobrews</a>.</p>
 </div>
-<input type="file" id="arq" multiple hidden>
+<input type="file" id="arq" multiple hidden><input type="file" id="arqBios" hidden>
 
 <dialog id="dJogo"><div class="dentro">
   <img class="capa" id="jCapa" alt="" hidden>
@@ -70,22 +82,34 @@ dialog::backdrop{background:#04191bd9}
   <div class="pilha">
     <button class="b forte" id="jCont" data-primeiro>Continuar de onde parei</button>
     <button class="b forte" id="jNovo">Jogar</button>
+    <button class="b" id="jBios" hidden></button>
     <div class="dupla" id="jEdit"><button class="b" id="jRen">Mudar nome</button><button class="b" id="jDel">Remover</button></div>
     <button class="b" data-fecha>Voltar</button>
   </div>
 </div></dialog>
 
+<dialog id="dQual"><div class="dentro">
+  <h2>De qual videogame é?</h2><p id="qNome"></p>
+  <div class="dupla" id="qLista"></div>
+</div></dialog>
+
 <dialog id="dCtl"><div class="dentro">
   <h2>Controles</h2>
+  <div class="filtros" id="cCons" aria-label="Videogame"></div>
+  <h3>Botões da tela</h3>
+  <div class="mods" id="cMods"></div>
+  <button class="b forte" id="cEditar" style="width:100%">Mover e mudar tamanho</button>
+  <label class="ajuste">Tamanho geral <output id="oTam"></output><input type="range" id="pTam" min="70" max="130" step="5"></label>
+  <label class="ajuste">Visibilidade <output id="oOpa"></output><input type="range" id="pOpa" min="20" max="100" step="5"></label>
+  <label class="ajuste">Vibrar ao tocar <input type="checkbox" id="pVib"></label>
+  <h3 id="cTitB"></h3>
   <p id="cEstado"></p>
   <ul class="teste" id="cLista"></ul>
-  <label class="ajuste">Tamanho dos botões na tela <output id="oTam"></output><input type="range" id="pTam" min="70" max="130" step="5"></label>
-  <label class="ajuste">Visibilidade dos botões <output id="oOpa"></output><input type="range" id="pOpa" min="20" max="100" step="5"></label>
-  <label class="ajuste">Vibrar ao tocar <input type="checkbox" id="pVib"></label>
-  <div class="dupla"><button class="b" id="cPadrao">Restaurar botões</button><button class="b forte" data-fecha>Pronto</button></div>
+  <div class="dupla"><button class="b" id="cPadrao">Restaurar</button><button class="b forte" data-fecha>Pronto</button></div>
 </div></dialog>
 <div id="recado" role="status" hidden></div>
 <script src="base.js"></script>
+<script src="consoles.js"></script>
 <script src="estante.js"></script>
 </body>
 </html>

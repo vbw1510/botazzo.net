@@ -1,4 +1,4 @@
-LOCADORA - prototipo 1 (Super Nintendo)
+LOCADORA - versao 2
 
 COLOCAR NO AR
 O site e so arquivo estatico: nao precisa de banco nem de Node. Precisa de HTTPS.
@@ -11,18 +11,25 @@ TESTAR NO COMPUTADOR
   Setas movem, Z=B, X=A, A=Y, S=X, Q=L, W=R, Enter=Start, Shift direito=Select, Esc=pausa
 
 MUDOU ALGUM ARQUIVO?
-Troque "locadora-1" por "locadora-2" no sw.js, senao o celular continua com a versao antiga.
+Troque "locadora-2" por "locadora-3" no sw.js, senao o celular continua com a versao antiga.
 
 ARQUIVOS
   index.html, estante.js   estante, adicionar jogos, ajuste dos controles
-  jogar.html, jogar.js     tela do jogo, toque, controle, saves
+  jogar.html, jogar.js     tela do jogo, controle fisico, saves
+  toque.js                 botoes da tela e editor
+  consoles.js              lista de videogames, arquivos aceitos e modelos de controle
   base.js, base.css        partes em comum
-  emulador/                EmulatorJS 4.2.3 + nucleo snes9x
-  jogos/                   Chuva de Pedra, jogo de teste original
+  emulador/                EmulatorJS 4.2.3 + um nucleo por videogame
+  jogos/                   jogos livres que ja vem no app
   codigo-do-jogo/          fonte em assembly do Chuva de Pedra
 
 LICENCAS
-  EmulatorJS: GPL-3.0 (modificado: consulta de atualizacoes removida em emulator.js)
-  snes9x: gratuito SOMENTE para uso nao comercial. Nao cobre pelo app nem coloque anuncios.
+  EmulatorJS: GPL-3.0 (modificado: consulta de atualizacoes removida e
+    menos copias de memoria ao abrir jogos grandes, em emulator.js e GameManager.js)
+  snes9x e genesis_plus_gx: gratuitos SOMENTE para uso nao comercial. Nao cobre pelo app nem coloque anuncios.
+  Nucleos: codigo em github.com/EmulatorJS (fceumm, gambatte, mgba, mupen64plus, pcsx_rearmed, stella2014, prosystem)
+  uCity (Antonio Nino Diaz): GPL-3.0, arte CC BY-SA 4.0 - github.com/AntonioND/ucity
+  Concentration Room (Damian Yerrick): GPL-3.0 - github.com/pinobatch/croom-nes
+  Nova the Squirrel (NovaSquirrel): GPL-3.0, arte CC BY-NC-SA 4.0 - github.com/NovaSquirrel/NovaTheSquirrel
   Fontes Bungee e Barlow: SIL Open Font License
   Nao publique ROMs comerciais na pasta jogos/.

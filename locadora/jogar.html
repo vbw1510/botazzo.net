@@ -12,20 +12,32 @@ html,body{height:100%;overflow:hidden;background:#0b0c10;touch-action:none;user-
 /* Esconde os menus do emulador: usamos os nossos */
 .ejs_menu_bar,.ejs_virtualGamepad_parent,.ejs_virtualGamepad_open,.ejs_context_menu,.ejs_message{display:none!important}
 #tela *{outline:0!important}
-#toque{position:fixed;inset:0;--u:calc(1px*var(--esc,1));opacity:var(--opa,.75);touch-action:none}
-.t{position:absolute;display:grid;place-items:center;font-weight:700;color:#fff;background:#3b3b47;border:2px solid #77778a;border-radius:50%;pointer-events:none}
-.t.on{background:var(--mostarda);border-color:#fff;color:#1b1a24}
-.f{width:calc(62*var(--u));height:calc(62*var(--u));font-size:24px}
-.f[data-k=A]{background:#8f2438}.f[data-k=B]{background:#8a6410}.f[data-k=X]{background:#25508f}.f[data-k=Y]{background:#226b41}
-.f.on{background:var(--mostarda)!important}
-.o{border-radius:12px;width:calc(84*var(--u));height:calc(46*var(--u));font-size:20px}
-.p{border-radius:20px;width:76px;height:38px;font-size:15px}
-#cruz{position:absolute;width:calc(158*var(--u));height:calc(158*var(--u));pointer-events:none}
-#cruz i{position:absolute;width:34%;height:34%;background:#3b3b47;border:2px solid #77778a;display:grid;place-items:center;font-style:normal;font-size:17px}
-#cruz i:nth-child(1){left:33%;top:0;border-radius:9px 9px 0 0}#cruz i:nth-child(2){left:33%;bottom:0;border-radius:0 0 9px 9px}
-#cruz i:nth-child(3){left:0;top:33%;border-radius:9px 0 0 9px}#cruz i:nth-child(4){right:0;top:33%;border-radius:0 9px 9px 0}
-#cruz i:nth-child(5){left:33%;top:33%;border:0}
-#cruz i.on{background:var(--mostarda);color:#1b1a24}
+#toque{position:fixed;inset:0;opacity:var(--opa,.75);touch-action:none}
+.t{position:absolute;display:grid;place-items:center;font-weight:700;line-height:1;color:#fff;background:var(--c,#3b3b47);border:2px solid #8a8a9c;border-radius:50%;pointer-events:none}
+.t.ret{border-radius:24%/44%}
+.dir{position:absolute;pointer-events:none}
+.dir i{position:absolute;display:grid;place-items:center;font-style:normal;background:#3b3b47;border:2px solid #8a8a9c;width:34%;height:34%;font-size:calc(var(--w)*.12)}
+.dir i:nth-child(1){left:33%;top:0}.dir i:nth-child(2){left:33%;bottom:0}.dir i:nth-child(3){left:0;top:33%}.dir i:nth-child(4){right:0;top:33%}
+.dir b{position:absolute;display:none}
+.d-cruz i:nth-child(1){border-radius:20% 20% 0 0}.d-cruz i:nth-child(2){border-radius:0 0 20% 20%}.d-cruz i:nth-child(3){border-radius:20% 0 0 20%}.d-cruz i:nth-child(4){border-radius:0 20% 20% 0}
+.d-cruz b{display:block;inset:33%;background:#3b3b47}
+.d-setas i{border-radius:22%;width:32%;height:32%}.d-setas i:nth-child(1),.d-setas i:nth-child(2){left:34%}.d-setas i:nth-child(3),.d-setas i:nth-child(4){top:34%}
+.d-disco{border-radius:50%;background:#24242c;border:2px solid #8a8a9c}.d-disco i{background:none;border:0}
+.d-disco i.on{border-radius:50%}
+.d-manche{border-radius:50%;background:#1d1d24;border:2px solid #8a8a9c}.d-manche i{display:none}
+.d-manche b{display:block;width:44%;height:44%;left:28%;top:28%;border-radius:50%;background:var(--bola,#4a4a58);border:3px solid #a5a5b5}
+.t.on,.dir i.on{background:var(--mostarda);border-color:#fff;color:#1b1a24!important}
+.limpo .t,.limpo .dir i,.limpo .dir b{background:none;border-color:#fff;text-shadow:0 0 4px #000}
+.limpo .on{background:#ffffff70!important}
+/* editor */
+#toque.edit{opacity:1;z-index:7;background:#0b0c10d9}
+#toque.edit .t,#toque.edit .dir{opacity:.9}
+#toque.edit .some{opacity:.28!important}
+#toque.edit .sel{outline:3px dashed var(--mostarda);outline-offset:4px;opacity:1!important}
+#editor{position:fixed;z-index:8;background:var(--fundo);border-radius:14px;padding:12px;display:grid;gap:9px;grid-template-columns:repeat(4,1fr);touch-action:manipulation}
+#editor p{grid-column:1/-1;margin:0;text-align:center;font-weight:700;line-height:1.25}
+#editor .b{min-height:46px;padding:0 4px;font-size:16px}
+#editor .m{grid-column:span 2}
 #bPausa{position:fixed;z-index:3;width:48px;height:44px;border:0;border-radius:12px;background:#3b3b47cc;font-weight:700;display:grid;place-items:center}
 #bPausa svg{width:20px;height:20px;fill:#fff}
 #pausa{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#04191be0;padding:14px;overflow:auto;touch-action:auto}
@@ -39,11 +51,12 @@ html,body{height:100%;overflow:hidden;background:#0b0c10;touch-action:none;user-
 </head>
 <body>
 <div id="tela"><div id="jogo"></div></div>
-<div id="toque" aria-hidden="true">
-  <div id="cruz"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><i></i></div>
-  <div class="t f" data-k="X">X</div><div class="t f" data-k="Y">Y</div><div class="t f" data-k="A">A</div><div class="t f" data-k="B">B</div>
-  <div class="t o" data-k="L">L</div><div class="t o" data-k="R">R</div>
-  <div class="t p" data-k="SELECT">Select</div><div class="t p" data-k="START">Start</div>
+<div id="toque" aria-hidden="true"></div>
+<div id="editor" hidden>
+  <p id="eQual" role="status"></p>
+  <button class="b" id="eMenos" aria-label="Diminuir">−</button><button class="b" id="eMais" aria-label="Aumentar">+</button><button class="b m" id="eSome">Esconder</button>
+  <button class="b m" id="eProx">Trocar modelo</button><button class="b m" id="eDesf">Desfazer</button>
+  <button class="b m" id="ePadrao">Voltar ao padrão</button><button class="b forte m" id="ePronto">Pronto</button>
 </div>
 <button id="bPausa" aria-label="Pausar"><svg viewBox="0 0 20 20"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
 <div id="carga" role="status"><span>Ligando o videogame…</span></div>
@@ -52,10 +65,12 @@ html,body{height:100%;overflow:hidden;background:#0b0c10;touch-action:none;user-
   <button class="b forte" id="mVolta" data-primeiro>Voltar ao jogo</button>
   <button class="b" id="mSalva">Salvar aqui</button><button class="b" id="mCarrega">Carregar save</button>
   <button class="b" id="mRapido">Acelerar: não</button><button class="b" id="mSom">Som: sim</button>
-  <button class="b" id="mReset">Reiniciar jogo</button><button class="b" id="mSai">Salvar e sair</button>
+  <button class="b" id="mEdita">Mudar botões</button><button class="b" id="mReset">Reiniciar jogo</button><button class="b" id="mSai" style="grid-column:1/-1">Salvar e sair</button>
 </div></div>
 <div id="aviso" role="status" hidden></div>
 <script src="base.js"></script>
+<script src="consoles.js"></script>
+<script src="toque.js"></script>
 <script src="jogar.js"></script>
 </body>
 </html>

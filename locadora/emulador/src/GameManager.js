@@ -129,7 +129,7 @@ class EJS_GameManager {
             current += parts[i] + "/";
             this.mkdir(current);
         }
-        this.FS.writeFile(path, data);
+        this.FS.writeFile(path, data, { canOwn: data.byteOffset === 0 });
     }
     mkdir(path) {
         try {
